@@ -13,9 +13,10 @@ histories are synthetic. Dates use ISO 8601 with the Asia/Kolkata UTC offset.
 | knowledge_articles.csv | 27 | 25 approved and 2 under review |
 
 For recommendation retrieval, use historical rows with status Resolved and
-approved articles. Apply the analyst's access filter before ranking, display,
-or model input. Treat records marked Reopened as pending review. The full
-history includes incomplete notes and non-resolved records for database and
+approved articles. The current demo uses shared access to loaded synthetic
+sources. Authentication, access selectors, and permission-based filtering are
+future scope. Retain access metadata. Treat Reopened records as pending review.
+The full history includes incomplete notes and non-resolved records for database and
 audit use. An approved article can still be restricted. Drop related_clusters
 from runtime model context, search text and exports. It is carried as reference
 metadata per the documentation.
@@ -29,3 +30,11 @@ audit store. Synthetic historical timings do not constitute a measured
 manual-versus-assisted MTTR comparison.
 
 See the separate evaluator package for expected answers and reproduction.
+
+## Current application ingestion
+
+Mask structured reporter names, recognizable email addresses, and phone numbers before classification, embedding, generation, and audit. Preserve application names, versions, and error codes and validate citations against the same masked source text. Store one retrieval document per source by default, checking token lengths and splitting oversized sources by section.
+
+Use BAAI/bge-small-en-v1.5 embeddings with Chroma and retain source records and vectors in PostgreSQL for recovery. Historical category fields are blank. Offline classifier training may join historical ticket IDs to historical label_reviewed values. Keep held-out labels and evaluator metadata out of runtime documents and prompts.
+
+The CSVs and ZIPs preserve the generated dataset. Current application decisions are recorded in [the implementation plan](../../docs/implementation-plan.md). Regeneration reproduces the original package documentation and should be reconciled with these current application notes.
