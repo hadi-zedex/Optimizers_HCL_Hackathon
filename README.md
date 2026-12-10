@@ -1,67 +1,43 @@
-# Optimizers HCLTech Hackathon
+# IT Ticket Analysis & Resolution Assistant
 
-Team workspace for the HCLTech Hackathon on 10 December 2026.
+An AI-powered IT Ticket Analysis and Resolution Assistant built by Team Optimizers for the HCLTech Hackathon. It combines a FastAPI RAG backend—featuring evidence-gated retrieval, priority assessment, cited resolution steps, and analyst outcome tracking—with a React/Vite Ticket Desk frontend.
 
-## Team
+## Run on Localhost
 
-- Vinayak Vinod
-- Vishnu C S
-- Arjun A P
-- Abdul Hadi
-- Thanha Fathima
+### Prerequisites
 
-Abdul Hadi owns the repository and coordinates reviews and merges.
+- Python 3.11 or newer
+- Node.js 22.12 or newer
 
-## Current status
+### 1. Start the Backend (`http://127.0.0.1:8000`)
 
-The project is an IT Ticket Analysis and Resolution Assistant. The FastAPI backend supports the full ticket workflow locally, and the React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run Ticket Desk](frontend/README.md). Shared deployment and final evaluation are pending.
-
-Use FastAPI and Streamlit with LangChain, Chroma, and PostgreSQL. Embeddings use BAAI/bge-small-en-v1.5 on backend CPU. Generation uses Groq free-plan openai/gpt-oss-120b. Streamlit Community Cloud and Neon Free are selected. Render Free is provisional pending a memory and restart test. PostgreSQL retains source records, embeddings, and index versions to restore Chroma after restart. All services must stay within free allowances.
-
-Use one document per source with token-length checks and section splitting when needed. Mask structured reporter names, email addresses, and phone numbers before analysis and indexing, preserving technical context and citation consistency. Authentication, access selectors, and permission-based source filtering are future scope. The demo uses shared access to synthetic sources, with T5 and the brief's access-restriction requirement recorded as deferred.
-
-The frontend can run against a local backend or the shared OpenAPI examples. See [the backend run guide](docs/backend.md), [the API contract](docs/api-contract.md), and [evaluation coverage](docs/Evaluation_criteria.md).
-
-## Working together
-
-Read [AGENTS.md](AGENTS.md) for coding-agent instructions and [the team workflow](docs/team-workflow.md) for Git commands, integration, and demo preparation.
-
-Clone once per machine.
+From the repository root in PowerShell:
 
 ```powershell
-git clone https://github.com/hadi-zedex/Optimizers_HCL_Hackathon.git
-cd Optimizers_HCL_Hackathon
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+$env:GENERATION_MODE = "verbatim"
+.venv/Scripts/python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-For each task, update main, create a task branch, implement and verify the change, commit, push, and open a pull request. Hadi coordinates review and merge. A teammate reviews Hadi's work.
+- Uses local SQLite storage and TF-IDF/BM25 retrieval with verbatim source recommendations (no API key required).
+- To use Groq instead, set `$env:GROQ_API_KEY = "<your-key>"` and `$env:GENERATION_MODE = "groq"`.
+- API docs: `http://127.0.0.1:8000/docs` | Readiness check: `http://127.0.0.1:8000/readyz`
 
-## Final submission information
+### 2. Start the Frontend (`http://localhost:5173`)
 
-Complete this section as implementation progresses.
+In a second PowerShell terminal:
 
-| Item | Status |
-| --- | --- |
-| Problem and target user | IT ticket recommendation for support analysts |
-| Implemented user stories and acceptance examples | [Backend workflow and local examples](docs/backend.md) |
-| Approach and trade-offs | Fixed hybrid RAG pipeline with evidence gate and output validation |
-| Prerequisites, dependency installation, and run commands | [Backend setup](docs/backend.md) |
-| Required environment variables | [Example environment file](.env.example) |
-| Shared deployed demo URL | Pending deployment |
-| Verification steps and actual results | [Backend checks](docs/backend.md) |
-| Individual contributions and PRs | Vinayak Vinod owns the backend implementation and local API checks |
-| Known limitations | Authentication and access filtering deferred, free hosting feasibility pending |
+```powershell
+cd frontend
+Copy-Item .env.example .env.local
+```
 
-The final demo must work at a shared URL accessible to every team member. Verify the complete hosted flow with representative input before the review.
+Set `VITE_API_BASE_URL=http://localhost:8000/api/v1` in `frontend/.env.local` to connect to the local FastAPI backend (or leave it blank to run the standalone frontend demo), then run:
 
-## Repository layout
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-| Path | Intended contents |
-| --- | --- |
-| src/ | Application implementation |
-| tests/ | Relevant automated checks |
-| data/ | Permitted sample data and fixtures |
-| docs/ | Workflow, design decisions, and demo notes |
-| assets/ | Application and presentation assets |
-| scripts/ | Useful project commands |
-
-Keep credentials out of Git. Configure actual secrets in the deployment platform and document variable names in an example environment file when integrations are chosen.
+Open the localhost URL printed by Vite (typically `http://localhost:5173`) in your browser.
