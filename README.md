@@ -14,13 +14,13 @@ Abdul Hadi owns the repository and coordinates reviews and merges.
 
 ## Current status
 
-The project is an IT Ticket Analysis and Resolution Assistant. The design, synthetic datasets, evaluation criteria, and implementation plan are present. The React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run Ticket Desk](frontend/README.md). Backend integration and shared deployment are pending.
+The project is an IT Ticket Analysis and Resolution Assistant. The FastAPI backend supports the full ticket workflow locally, and the React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run Ticket Desk](frontend/README.md). Shared deployment and final evaluation are pending.
 
 Use FastAPI and Streamlit with LangChain, Chroma, and PostgreSQL. Embeddings use BAAI/bge-small-en-v1.5 on backend CPU. Generation uses Groq free-plan openai/gpt-oss-120b. Streamlit Community Cloud and Neon Free are selected. Render Free is provisional pending a memory and restart test. PostgreSQL retains source records, embeddings, and index versions to restore Chroma after restart. All services must stay within free allowances.
 
 Use one document per source with token-length checks and section splitting when needed. Mask structured reporter names, email addresses, and phone numbers before analysis and indexing, preserving technical context and citation consistency. Authentication, access selectors, and permission-based source filtering are future scope. The demo uses shared access to synthetic sources, with T5 and the brief's access-restriction requirement recorded as deferred.
 
-Agree the API contract and shared JSON examples first, then implement frontend and backend in parallel and integrate early. See [the implementation plan](docs/implementation-plan.md), [the current design](docs/documentation_v1_mttr_end_to_end.md), and [evaluation coverage](docs/Evaluation_criteria.md).
+The frontend can run against a local backend or the shared OpenAPI examples. See [the backend run guide](docs/backend.md), [the API contract](docs/api-contract.md), and [evaluation coverage](docs/Evaluation_criteria.md).
 
 ## Working together
 
@@ -42,13 +42,13 @@ Complete this section as implementation progresses.
 | Item | Status |
 | --- | --- |
 | Problem and target user | IT ticket recommendation for support analysts |
-| Implemented user stories and acceptance examples | Planned in the implementation stages, code pending |
+| Implemented user stories and acceptance examples | [Backend workflow and local examples](docs/backend.md) |
 | Approach and trade-offs | Fixed hybrid RAG pipeline with evidence gate and output validation |
-| Prerequisites, dependency installation, and run commands | Stack selected, runnable setup pending implementation |
-| Required environment variables | Pending integrations |
+| Prerequisites, dependency installation, and run commands | [Backend setup](docs/backend.md) |
+| Required environment variables | [Example environment file](.env.example) |
 | Shared deployed demo URL | Pending deployment |
-| Verification steps and actual results | Pending implementation |
-| Individual contributions and PRs | Record as tasks land |
+| Verification steps and actual results | [Backend checks](docs/backend.md) |
+| Individual contributions and PRs | Vinayak Vinod owns the backend implementation and local API checks |
 | Known limitations | Authentication and access filtering deferred, free hosting feasibility pending |
 
 The final demo must work at a shared URL accessible to every team member. Verify the complete hosted flow with representative input before the review.
