@@ -1,12 +1,139 @@
 ﻿<style>
-:root { --ticket-indigo:#3515a3; }
-.stApp { background:#fff; color:#111331; }
-.block-container { padding-top:1.5rem; padding-bottom:1.5rem; max-width:1800px; }
-h1,h2,h3 { letter-spacing:-.035em; }
-div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#d9dce7; }
-button[kind="primary"],button[kind="primaryFormSubmit"] { background:#3515a3; border-color:#3515a3; }
-button[kind="secondary"] { text-align:left; }
-[data-testid="stInfo"] { background:#efebff; color:#3515a3; }
-textarea { border-radius:9px; }
-@media(max-width:800px) { .block-container {padding:1rem;} }
+/* Ticket Desk uses a light workspace even when Streamlit follows a dark OS theme. */
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"],
+[role="dialog"] {
+  color-scheme: light;
+  background: #fff;
+  color: #111331;
+}
+.block-container {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+  max-width: 1800px;
+}
+.stApp h1, .stApp h2, .stApp h3, [role="dialog"] h2 {
+  color: #111331;
+  letter-spacing: -.035em;
+}
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label {
+  color: #111331;
+}
+[data-testid="stCaptionContainer"] {
+  color: #626980;
+}
+.stApp hr {
+  border-color: #d9dce7;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: #d9dce7;
+}
+[data-testid="stButton"] button,
+[data-testid="stFormSubmitButton"] button,
+[data-testid="stDownloadButton"] button {
+  color: #111331;
+  background: #fff;
+  border: 1px solid #c7ccda;
+  border-radius: 9px;
+}
+[data-testid="stButton"] button:hover,
+[data-testid="stFormSubmitButton"] button:hover,
+[data-testid="stDownloadButton"] button:hover {
+  color: #3515a3;
+  background: #f0ecff;
+  border-color: #3515a3;
+}
+button[kind="primary"],
+button[kind="primaryFormSubmit"] {
+  background: #3515a3;
+  border-color: #3515a3;
+  color: #fff;
+}
+button[kind="primary"]:hover,
+button[kind="primaryFormSubmit"]:hover {
+  background: #291078;
+  color: #fff;
+}
+[data-testid="stButton"] button p,
+[data-testid="stFormSubmitButton"] button p,
+[data-testid="stDownloadButton"] button p {
+  color: inherit;
+}
+[class*="st-key-select:"] button {
+  text-align: left;
+  justify-content: flex-start;
+}
+[class*="st-key-select:"] button[kind="primary"] {
+  color: #3515a3;
+  background: #e9e3ff;
+  border-left: 5px solid #3515a3;
+}
+button:disabled,
+button:disabled:hover {
+  color: #596176 !important;
+  background: #eef0f5 !important;
+  border-color: #d0d4df !important;
+  opacity: 1;
+}
+[data-testid="stTextArea"] textarea,
+[data-testid="stTextInput"] input {
+  color: #111331;
+  -webkit-text-fill-color: #111331;
+  caret-color: #3515a3;
+  background: #fff;
+}
+[data-testid="stTextArea"] > div,
+[data-testid="stTextInput"] > div,
+[data-baseweb="input"],
+[data-baseweb="base-input"] {
+  color: #111331;
+  background: #fff;
+  border-color: #9399af;
+  border-radius: 9px;
+}
+[data-testid="stTextArea"] textarea:disabled,
+[data-testid="stTextInput"] input:disabled {
+  color: #596176;
+  -webkit-text-fill-color: #596176;
+  background: #eef0f5;
+}
+[data-testid="stTextArea"] textarea::placeholder,
+[data-testid="stTextInput"] input::placeholder {
+  color: #626980;
+  -webkit-text-fill-color: #626980;
+}
+[data-baseweb="select"] > div,
+[data-baseweb="popover"] [role="listbox"],
+[data-baseweb="popover"] [role="option"] {
+  color: #111331;
+  background: #fff;
+}
+[data-baseweb="select"] svg {
+  fill: #545c73;
+}
+[data-testid="stInfo"],
+[data-testid="stAlertContainer"] {
+  color: #3515a3;
+  background: #efebff;
+}
+[data-testid="stInfo"] p,
+[data-testid="stAlertContainer"] p {
+  color: inherit;
+}
+[data-testid="stExpander"] {
+  color: #111331;
+  background: #fff;
+  border-color: #d9dce7;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #8871df;
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .block-container { padding: 1rem; }
+}
 </style>
