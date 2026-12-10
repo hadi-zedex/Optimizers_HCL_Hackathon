@@ -1,0 +1,407 @@
+﻿% Optimizers HCLTech Hackathon -- seven-slide design presentation
+% Compile with pdfLaTeX in Overleaf, or run pdflatex twice locally.
+% No external images, fonts or data files are needed.
+% Presentation timing (minutes): 0.75 + 2.25 + 2 + 2 + 2.5 + 1.5 + 2 = 13.
+% Allow five further minutes for viva. Suggested speaking roles are in notes.
+% Uncomment the notes option below to create a separate rehearsal PDF.
+% Sources:
+%   User attachment "documentation final - v1 - after design verification by panel"
+%   docs/documentation_v1_mttr_end_to_end.md
+%   docs/implementation-plan.md, docs/api-contract.md, docs/openapi.json
+%   docs/Evaluation_criteria.md, README.md
+% Current repository scope defers access filtering and T5 despite the full design.
+% This deck describes the intended system and labels current implementation status.
+
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{booktabs,tabularx,array,amsmath}
+\usepackage{tikz}
+\usepackage{pgfpages}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+% \setbeameroption{show notes on second screen=right}
+
+\definecolor{Ink}{HTML}{161B38}
+\definecolor{Indigo}{HTML}{3515A3}
+\definecolor{Lavender}{HTML}{EFEAFF}
+\definecolor{Muted}{HTML}{5B6379}
+\definecolor{Teal}{HTML}{11776A}
+\definecolor{Amber}{HTML}{986000}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{structure}{fg=Indigo}
+\setbeamercolor{frametitle}{fg=Ink}
+\setbeamercolor{block title}{fg=Indigo,bg=Lavender}
+\setbeamercolor{block body}{fg=Ink,bg=Lavender!45}
+\setbeamercolor{alerted text}{fg=Amber}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\color{Indigo}\small\textbullet}
+\setbeamertemplate{footline}{%
+  \hspace{5mm}\color{Muted}\scriptsize Optimizers\hfill
+  IT Ticket Assistant\hspace{5mm}\insertframenumber/7\hspace{5mm}\vspace{3mm}}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setlength{\parskip}{4pt}
+\newcommand{\source}[1]{\vfill{\tiny\color{Muted}Source: #1}}
+\tikzset{
+  box/.style={draw=Indigo!55,fill=Lavender!65,rounded corners=3pt,
+              align=center,text=Ink,font=\small,minimum height=11mm,
+              text width=32mm,inner sep=3pt},
+  store/.style={box,fill=Teal!8,draw=Teal!70},
+  arrow/.style={-{Latex[length=2mm]},thick,draw=Indigo},
+  label/.style={font=\scriptsize,text=Muted,align=center}
+}
+
+\begin{document}
+
+% 1. Title -- Thanha Fathima -- 45 seconds
+\begin{frame}[plain]
+\vspace{7mm}
+{\color{Indigo}\small HCLTech Hackathon \hfill Optimizers}
+\vspace{8mm}
+
+{\Huge\bfseries IT Ticket Analysis\par and Resolution Assistant}
+\vspace{5mm}
+
+{\large Classify tickets, retrieve evidence,\par and support analyst-reviewed resolution}
+\vspace{7mm}
+
+{\small Vinayak Vinod \quad Vishnu C S \quad Arjun A P\par
+Abdul Hadi \quad Thanha Fathima}
+\vspace{4mm}
+
+{\footnotesize\color{Muted}Design presentation \quad 13-minute talk \quad 5-minute viva}
+\note{
+Suggested presenter: Thanha Fathima. Time: 45 seconds.
+Explain the problem using a recurring login failure. An analyst must classify it,
+find a genuinely relevant prior fix and justify the next action.
+Our goal is to reduce that investigation effort while preserving source evidence
+and human approval. Introduce all five teammates. This presentation covers the
+agreed architecture and the current repository status. Performance improvement
+is an evaluation objective and has not yet been measured.
+}
+\end{frame}
+
+% 2. Design -- Abdul Hadi -- 2 minutes 15 seconds
+\begin{frame}{System design}
+\centering
+\begin{tikzpicture}
+\node[box] (ui) at (0,0) {Streamlit analyst UI\\Queue, evidence, draft};
+\node[box] (api) at (4.1,0) {FastAPI\\Validation and workflow};
+\node[box] (rag) at (8.2,0) {LangChain pipeline\\Retrieve, gate, validate};
+\node[store] (db) at (4.1,-2.0) {PostgreSQL\\Tickets, runs, audit,\\versioned sources};
+\node[store] (index) at (8.2,-2.0) {Chroma + BGE-small\\Semantic search};
+\node[box] (llm) at (8.2,1.8) {Groq generation\\openai/gpt-oss-120b};
+\draw[arrow] (ui) -- node[above,label]{HTTP /api/v1} (api);
+\draw[arrow] (api) -- (rag);
+\draw[arrow] (api) -- (db);
+\draw[arrow] (rag) -- (index);
+\draw[arrow] (rag.north) -- node[right,label]{One reserved\\generation attempt} (llm.south);
+\end{tikzpicture}
+
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\small \textbf{Backend owns durable state}\par
+API keys, masking, evidence checks, run state and confirmed resolution.
+\column{.49\textwidth}
+\small \textbf{Deployment plan}\par
+Streamlit Community Cloud, Neon PostgreSQL and provisional Render hosting.
+\end{columns}
+\source{Implementation plan, API contract. Authentication and permission-based filtering are deferred in the shared synthetic demo.}
+\note{
+Suggested presenter: Abdul Hadi. Time: 2 minutes 15 seconds.
+Walk through the diagram from the UI to the API and analysis pipeline.
+Explain why classification, retrieval and generation belong on the backend.
+The generation credential stays there. PostgreSQL stores records and embedding
+data needed to restore Chroma after a restart. Chroma provides vector retrieval.
+BGE-small means BAAI/bge-small-en-v1.5, running on backend CPU.
+Groq hosts the selected generation model. These are selected technologies,
+with live deployment and operational capacity still to be verified.
+Render is provisional because resource limits and cold starts need testing.
+The full panel design includes access filtering. The current implementation
+plan explicitly defers authentication and permission-based filtering, including T5.
+Access metadata is retained for that future implementation.
+}
+\end{frame}
+
+% 3. Dataflow -- Vinayak Vinod -- 2 minutes
+\begin{frame}{Dataflow from ticket text to cited output}
+\centering
+\begin{tikzpicture}
+\node[box] (input) at (0,0) {Title, description,\\impact and urgency};
+\node[box] (mask) at (4.1,0) {Validate and mask\\Assign ticket and run IDs};
+\node[box] (class) at (8.2,0) {Category + subcategory\\Rule-derived priority};
+\node[box] (retrieve) at (8.2,-1.9) {Vector top 10\\+ keyword top 10};
+\node[box] (fuse) at (4.1,-1.9) {RRF fusion\\Up to 3 distinct sources};
+\node[box] (output) at (0,-1.9) {Evidence gate\\Generate, validate, display};
+\draw[arrow] (input)--(mask);
+\draw[arrow] (mask)--(class);
+\draw[arrow] (class)--(retrieve);
+\draw[arrow] (retrieve)--(fuse);
+\draw[arrow] (fuse)--(output);
+\end{tikzpicture}
+
+\vspace{2mm}
+\small
+\[
+\operatorname{RRF}(d)=\sum_{L\,\ni\,d}\frac{1}{60+\operatorname{rank}_{L}(d)}
+\]
+\begin{itemize}
+\item Resolved historical cases and approved articles supply evidence.
+\item Each citation retains a source ID, excerpt and index version.
+\item Tuning, evaluation and demo inputs stay outside the evidence corpus.
+\end{itemize}
+\source{Panel design, hybrid retrieval and dataset rules; implementation plan, masking and source versioning}
+\note{
+Suggested presenter: Vinayak Vinod. Time: 2 minutes.
+Dataflow describes what data enters each stage and what representation leaves it.
+Use TCK-002601 as the concrete input. It describes a finance login loop and
+contains FIN-SESSION-12. The full description reaches the backend.
+Mask personal information while preserving error codes and application versions.
+Classification produces a taxonomy label and a model score.
+Priority uses impact and urgency. Missing either produces unknown priority.
+Semantic retrieval handles paraphrases. Keyword retrieval preserves exact-code matches.
+RRF combines rank positions, with a contribution only from lists containing the source.
+The value 60 controls rank smoothing. It is not an answerability threshold.
+A final source must support an applicable procedure before generation is allowed.
+No resolution is asserted for this demo ticket until evidence is actually retrieved.
+}
+\end{frame}
+
+% 4. Module-to-module -- Vishnu C S -- 2 minutes
+\begin{frame}{Module interfaces and exchanged records}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}p{.23\textwidth}p{.32\textwidth}X@{}}
+\toprule
+\textbf{Module boundary} & \textbf{Input or operation} & \textbf{Output and invariant}\\
+\midrule
+UI $\rightarrow$ intake API &
+\texttt{POST /tickets}, title, description, context &
+Ticket ID, run ID and run URL; one idempotency key per action\\
+UI $\rightarrow$ analysis API &
+\texttt{GET /runs/\{id\}} &
+Queued/running, then recommended, escalated or failed\\
+Retrieval $\rightarrow$ evidence gate &
+Ranked cases, articles and versions &
+Applicable evidence, or a deterministic handoff\\
+Generator $\rightarrow$ validator &
+Structured suggestions and citations &
+Schema, candidate IDs, exact excerpts and action support checked\\
+UI $\rightarrow$ lifecycle API &
+Feedback, attempted action, resolution &
+Recorded outcome, analyst confirmation and audit history\\
+\bottomrule
+\end{tabularx}
+
+\vspace{3mm}
+\footnotesize
+Display acknowledgement records the first visible recommendation time.
+Source detail requests use the run's \texttt{index\_version}.
+\source{docs/openapi.json and docs/api-contract.md; paths shown relative to /api/v1}
+\note{
+Suggested presenter: Vishnu C S. Time: 2 minutes.
+Explain interfaces as agreements on inputs, outputs and errors.
+Submission returns HTTP 202 after a durable ticket and queued run are saved.
+The UI polls about every two seconds and resumes the same run after interruption.
+Every POST requires an Idempotency-Key. A retry retains that key and payload,
+so a lost response cannot create another ticket or generation attempt.
+PUT display records the first acknowledgement time.
+Citations remain linked to the index version used during analysis.
+Feedback and actions are distinct API records. A final reply is not a resolution.
+The guide's queue, chat and final-reply routes are extensions and are absent from
+the checked-in v1 contract. Those controls require backend support in live mode.
+The interface table describes the contract, including backend work still pending.
+}
+\end{frame}
+
+% 5. Workflow -- Arjun A P -- 2 minutes 30 seconds
+\begin{frame}{Workflow with analyst confirmation}
+\centering
+\begin{tikzpicture}[
+  box/.append style={text width=27mm,font=\footnotesize,minimum height=12mm},
+  gate/.style={diamond,draw=Indigo,fill=Lavender,aspect=2.2,
+    align=center,font=\footnotesize,inner sep=1pt,text width=23mm}]
+\node[box] (submit) at (0,0) {Submit and validate};
+\node[box] (retrieve) at (3.2,0) {Classify and retrieve};
+\node[gate] (gate) at (6.5,0) {Applicable evidence?};
+\node[box] (generate) at (10,0) {Generate and validate};
+\node[box] (review) at (10,-1.8) {Display evidence\\Analyst records actions};
+\node[gate] (resolved) at (6.5,-1.8) {Analyst confirms resolved?};
+\node[box] (close) at (3.2,-1.8) {Set resolved\_at\\Close ticket};
+\node[box,fill=orange!10,draw=Amber] (handoff) at (6.5,-3.6) {Handoff with reason\\Analyst or technician};
+\draw[arrow] (submit)--(retrieve);
+\draw[arrow] (retrieve)--(gate);
+\draw[arrow] (gate)--node[above,label]{Yes}(generate);
+\draw[arrow] (generate)--node[right,label]{Pass}(review);
+\draw[arrow] (review)--(resolved);
+\draw[arrow] (resolved)--node[above,label]{Yes}(close);
+\draw[arrow] (resolved)--node[right,label]{No}(handoff);
+\draw[arrow] (gate.south west)-- ++(-.5,-.5) |- node[pos=.7,above,label]{No or ambiguous} (handoff.west);
+\draw[arrow] (generate.east)-- ++(.45,0) |- node[pos=.7,below,label]{Validation failure or provider outage} (handoff.east);
+\end{tikzpicture}
+
+\small
+Every outcome enters audit. A resolved ticket with a performed suggested action
+can enter review; an independent approval permits a new index version.
+\source{Panel workflow; API contract lifecycle and review rules}
+\note{
+Suggested presenter: Arjun A P. Time: 2 minutes 30 seconds.
+Follow the decisions. An applicable source permits a grounded generation attempt.
+Missing evidence, critical ambiguity or irreconcilable conflict produces a handoff.
+Schema or citation failure also produces a handoff. A provider outage uses
+GENERATION_UNAVAILABLE and is reported separately from a knowledge gap.
+The handoff is produced by a deterministic template and contains no proposed fixes.
+The analyst reviews the result, records attempted actions and confirms the outcome.
+Useful feedback alone never closes a ticket.
+An unresolved outcome remains available to the analyst or technician.
+A confirmed resolution sets resolved_at. Reopening preserves the first resolution
+timestamp and the original run history.
+A performed suggested step plus confirmed resolution makes the cycle reviewable.
+A different reviewer checks the fix before index publication.
+Freeze index publication during evaluation and preserve old citation versions.
+Live ITSM assignment and automatic remediation are outside the design scope.
+}
+\end{frame}
+
+% 6. Required distinction -- Thanha Fathima -- 1 minute 30 seconds
+\begin{frame}{How workflow and dataflow differ}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Dataflow}
+\textbf{What information moves and changes?}
+\begin{itemize}
+\item Ticket text becomes masked fields and model inputs.
+\item Search returns ranked source records.
+\item Sources become cited recommendations or handoff facts.
+\end{itemize}
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Workflow}
+\textbf{What happens next, and who decides?}
+\begin{itemize}
+\item The gate allows generation or creates a handoff.
+\item The analyst tries actions and confirms resolution.
+\item A reviewer approves index publication.
+\end{itemize}
+\end{block}
+\end{columns}
+\vspace{4mm}
+\small
+\textbf{One example}\par
+For a finance login failure, dataflow tracks the error text and cited procedure.
+Workflow tracks the gate decision, analyst action and resolution confirmation.
+\source{Panel design, workflow nodes B--O and evidence records}
+\note{
+Suggested presenter: Thanha Fathima. Time: 1 minute 30 seconds.
+Point to the same ticket in both explanations.
+Dataflow shows the payload, transformation and storage boundaries.
+Workflow shows sequencing, conditions, responsibility and state transitions.
+The dataflow can carry candidate IDs even when the workflow ends in escalation.
+Similarly, feedback can be stored without changing the ticket lifecycle status.
+The two views complement one another and should remain consistent.
+Invite the next speaker to justify the components that implement these boundaries.
+}
+\end{frame}
+
+% 7. Justification and verification -- shared close -- 2 minutes
+\begin{frame}{Design choices and verification plan}
+\begin{columns}[T,onlytextwidth]
+\column{.54\textwidth}
+\small
+\textbf{Choice and reason}
+\begin{itemize}
+\item \textbf{Streamlit + FastAPI}\newline
+Rapid Python UI with explicit backend contracts.
+\item \textbf{Hybrid retrieval + RRF}\newline
+Combine paraphrases and exact error-code matches.
+\item \textbf{Evidence gate + validation}\newline
+Permit source-supported actions and explain handoffs.
+\item \textbf{PostgreSQL + Chroma}\newline
+Keep durable history and recoverable retrieval state.
+\end{itemize}
+\column{.43\textwidth}
+\small
+\textbf{Evaluation to perform}
+\begin{itemize}
+\item Classification precision/recall.
+\item Retrieval precision/recall at $k$ and MRR.
+\item Two-reviewer usefulness assessment.
+\item Citation and fallback checks.
+\end{itemize}
+\[
+\mathrm{MTTR}=\frac{1}{N}\sum_{i=1}^{N}
+(t_{\mathrm{resolved},i}-t_{\mathrm{created},i})
+\]
+\footnotesize
+$N$ includes confirmed resolutions; unresolved tickets are counted separately.
+\end{columns}
+\vspace{1mm}
+\footnotesize
+\textbf{Current status}\quad React and Streamlit frontends and API schemas are present.
+Live backend integration, shared deployment and measured gains are pending.
+Permission-based filtering and T5 remain deferred.
+\source{README.md, implementation plan and evaluation criteria; MTTR is end to end, including technician time}
+\note{
+Suggested presenters: Vinayak explains retrieval, Vishnu covers evaluation,
+and Abdul Hadi closes with integration status. Time: 2 minutes total.
+Explain each design trade-off. Streamlit speeds a Python demo but offers less
+layout control than React. FastAPI makes workflow state independent of the UI.
+Hybrid search costs an extra ranking step but covers both wording and exact codes.
+One generation attempt conserves quota and requires durable reservation.
+Validation reduces risk, while human review remains necessary.
+PostgreSQL plus Chroma introduces recovery work but retains a durable source of truth.
+Measure retrieval against a keyword-only baseline. Freeze settings for evaluation.
+MTTR covers the entire path from creation to the first confirmed resolution,
+including technician time after escalation. It does not isolate the assistant's effect.
+No accuracy, MTTR reduction or production readiness claim is made yet.
+The original design includes restricted-access checks. The shared synthetic demo
+defers that requirement, so report T5 as deferred.
+All five members should be ready to trace one ticket across the full system.
+}
+\end{frame}
+
+\end{document}
+
+% Five-minute viva preparation, kept outside the seven slides.
+%
+% Q1. Why combine vector and keyword search?
+% Vector retrieval handles paraphrases. Keywords retain exact errors and names.
+% RRF combines positions without treating incompatible scores as probabilities.
+%
+% Q2. Is a similarity score the probability that a fix will work?
+% No. Ranking, classifier model score and evidence strength have separate meanings.
+% Applicability checks and validation determine whether a recommendation is allowed.
+%
+% Q3. What prevents unsupported fixes?
+% Eligible sources, a deterministic evidence gate, structured generation,
+% citation/excerpt/action checks, and analyst review. Residual model error remains.
+%
+% Q4. What happens when Groq is unavailable?
+% Keep available evidence and produce a GENERATION_UNAVAILABLE handoff.
+% Record it separately from knowledge-gap escalation.
+%
+% Q5. Can refresh or retry generate a second answer?
+% The design persists the original run and reserves one generation attempt.
+% POST replay protection uses the same idempotency key for the same action.
+%
+% Q6. What is the difference between Useful, submitted reply and Resolved?
+% Useful is feedback. A submitted reply is reviewed text. Resolution is a separate
+% analyst-confirmed lifecycle transition that records resolved_at.
+%
+% Q7. Can a successful recommendation immediately enter the index?
+% A performed suggested action and confirmed resolution permit review.
+% Independent approval and a published new index version are required.
+%
+% Q8. Why is the demo different from the access-control design?
+% The implementation plan defers authentication, access selectors and T5.
+% Metadata is retained. The gap must be disclosed during evaluation.
+%
+% Q9. What does measured MTTR include?
+% Time from created_at to the first confirmed resolved_at for resolved tickets,
+% including technician work. Unresolved cases are counted separately.
+%
+% Q10. What has actually been implemented?
+% Read the current README before presenting. Frontends, synthetic data and API
+% contracts are available. Verify live integration and evaluation before claiming them.
