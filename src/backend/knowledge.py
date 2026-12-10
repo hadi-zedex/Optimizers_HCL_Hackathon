@@ -9,7 +9,7 @@ from rank_bm25 import BM25Okapi
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-from .contract import ROOT, timestamp
+from .contract import ROOT, timestamp, uid
 
 DATA = ROOT / "data" / "it_ticket_dataset_v1"
 SEED_INDEX = "corpus-v1"
@@ -144,9 +144,6 @@ class Knowledge:
             self.model = SentenceTransformer("BAAI/bge-small-en-v1.5", revision=self.revision, device="cpu")
             self.chroma = chromadb.EphemeralClient()
             self.collection = None
-        if self.collection:
-            self.chroma.delete_collection("ticket-evidence")
-        self.collection = self.chroma.create_collection("ticket-evidence", embedding_function=None)
         documents = {}
         parent = {}
         for source_id, source in sources.items():
@@ -165,12 +162,20 @@ class Knowledge:
                 for key, vector in zip(missing, vectors.tolist()):
                     db.put("embedding", key, {"hash": key, "vector": vector})
                     cache[key] = vector
-        ids = list(documents)
-        for start in range(0, len(ids), 200):
-            batch = ids[start:start + 200]
-            self.collection.add(ids=batch, embeddings=[cache[cache_keys[key]] for key in batch],
-                                metadatas=[{"source_id": parent[key]} for key in batch])
-        return self.collection, parent
+        collection = self.chroma.create_collection(uid("ticket-evidence"), embedding_function=None)
+        try:
+            ids = list(documents)
+            for start in range(0, len(ids), 200):
+                batch = ids[start:start + 200]
+                collection.add(ids=batch, embeddings=[cache[cache_keys[key]] for key in batch],
+                               metadatas=[{"source_id": parent[key]} for key in batch])
+        except Exception:
+            self.chroma.delete_collection(collection.name)
+            raise
+        if self.collection is not None:
+            self.chroma.delete_collection(self.collection.name)
+        self.collection = collection
+        return collection, parent
 
     def passages(self, source):
         text = source_text(source)
