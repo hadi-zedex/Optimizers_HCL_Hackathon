@@ -28,15 +28,17 @@ Status: the integrated local Streamlit and FastAPI workflow passed with live Gro
 
 For the measured results, evaluator commands and the manual MTTR protocol, see [the evaluation report](evaluation.md). For the two-person review, give each analyst the same fresh run IDs. Have them independently mark whether the step matches the ticket, can be attempted with the known prerequisites, and is supported by the cited text. Record each verdict and its reason before comparing notes. Use the **Save feedback** and **Download audit JSON** controls to preserve evidence.
 
-## Worked examples from the live local rehearsal
+## Worked examples from the final queue
 
-| Ticket | Classification | Candidates and outcome |
+All ten supplied tickets were checked with live Groq on a separate database. The four expected recommendations were cited and the six expected handoffs contained no proposed steps.
+
+| Ticket | Classification | Evidence and outcome |
 | --- | --- | --- |
-| Finance App 5.2, Production, FIN-SESSION-12, high impact, medium urgency | Application Failure / Login error after update, P2, 56% classifier score | TCK-002157 and KB-0001 were selected. Groq returned a Medium recommendation citing the procedure in TCK-002157 to clear the saved session and relaunch. The analyst confirmed the simulated outcome after recording the attempted step. |
-| Same sign-in symptoms on version 0.1 | Application Failure / Login error after update, P2, 52% classifier score | TCK-000009, TCK-000015 and TCK-000008 were related. They did not establish a compatible fix. The system returned NO_EVIDENCE, with no action. |
-| Broken monitor stand | Application Failure / Login error after update, 24% classifier score, priority unknown | TCK-001534, TCK-001531 and TCK-001548 were candidates. The taxonomy does not cover this hardware fault and the category prediction was wrong. The evidence gate returned NO_EVIDENCE, with no action. |
+| TCK-002601 | Application Failure / Login error after update, P4 | Medium recommendation: clear the saved session from Finance App settings and relaunch the app (source TCK-000005). Related: TCK-000005, TCK-000010, TCK-000027. |
+| TCK-002603 | Application Failure / Crash on launch, P4 | Medium recommendation: have Endpoint Support disable the affected optional plug-in via approved recovery settings (source TCK-000980). Related: TCK-000980, TCK-000975, TCK-000985. |
+| TCK-002607 | Network / VPN connectivity, P4 | NO_EVIDENCE; no action was proposed. Related: TCK-000876, TCK-000894, TCK-000874. |
 
-The separate holdout includes labeled different-root-cause cases. For example, the lightweight hybrid ranked designated look-alike TCK-002110 tenth for TCK-002505 and the gate still withheld a recommendation. The mismatch example in the live demo tests a different application version.
+On the final lightweight holdout rerun the gate allowed 67 of 124 expected recommendations. The dense figures above are the earlier comparison.
 
 ## Before sharing with panelists
 
