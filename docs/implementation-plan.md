@@ -4,7 +4,7 @@
 
 Build a shared demo where an IT support analyst submits a ticket, reviews similar cases and cited resolution options, records an attempted action, and confirms the outcome. If evidence is insufficient or generation fails, the app provides a structured handoff that the analyst can use to continue the ticket. Ticket closure requires analyst confirmation. Escalation stays inside the app.
 
-Deliver the hosted prototype, an evaluation report with manual and assisted MTTR measurements, three worked examples, and a README that explains setup, architecture, verification, and limitations. The stages below identify the work and its dependencies. Task assignments come after the team agrees on the sequence and interfaces.
+Deliver the hosted prototype, an evaluation report with manual and assisted MTTR measurements, three worked examples, and a README that explains setup, architecture, verification, and limitations. The five criteria in `Evaluation_criteria.md` define what the team must demonstrate before release. Task assignments come after the team agrees on the sequence and interfaces.
 
 The requirements come from `ITTicketAnalysis_Resolution_AIEngineer_Usecase1.md`, the panel-reviewed `documentation_v1_mttr_end_to_end.md`, and `Evaluation_criteria.md`. The participant brief governs if the documents differ.
 
@@ -14,7 +14,7 @@ Build the first end-to-end path in Stages 2–4 with the small fixtures. Start f
 
 1. Scaffold a **FastAPI** backend, a **Streamlit** analyst interface, and persistent **PostgreSQL** storage. Keep validation, access checks, analysis, and workflow state in the API. Keep the generation key and database credentials on the server. Deploy the skeleton early at one shared URL.
 2. Define request and response examples for intake, run results, source details, search filters, analyst actions, review decisions, and audit export. Use stable ticket, run, source, and step IDs. Agree on missing fields, visible error messages, and the distinction between a recommendation and a handoff.
-3. Create two demo identities with different source access. Prepare a small fixture set covering a directly applicable fix, a look-alike with a different cause, a restricted source, and a ticket with insufficient evidence. Verify that the approved free generation endpoint supports structured output and has enough quota for evaluation and rehearsal.
+3. Create two demo identities with different source access. Prepare a small fixture set covering a directly applicable fix, a true duplicate and a look-alike with a different cause, a restricted source, a missing priority input, insufficient evidence, and conflicting fixes. Record the expected labels, relevant sources, allowed recommendation or escalation, and source permissions for each case. Verify that the approved free generation endpoint supports structured output and has enough quota for evaluation and rehearsal.
 
 **Completion check.** Open the shared URL from a fresh session, submit a fixture, and read it back after restarting the app. Everyone can build against the same example payloads.
 
@@ -47,17 +47,26 @@ Build the first end-to-end path in Stages 2–4 with the small fixtures. Start f
 
 ## Stage 5 · Evaluate the frozen build
 
-1. Freeze the dataset, classifier, index, prompt, and retrieval/gate settings before running the 200-ticket evaluation. Report classification confusion and per-class precision and recall, priority accuracy, and retrieval precision/recall at k and MRR against keyword-only search. Review hard-negative errors explicitly.
-2. Run T1–T7 from design §9. Exercise all six escalation reasons and verify access boundaries, under-review articles, repeated submissions, provider failure, and review and reopen rules. Have two reviewers independently score up to 20 displayed recommendations for relevance, actionability, and source support.
-3. Run a timed manual baseline on five matched pairs of fresh synthetic scenarios. Each participant handles one manual and one assisted trial from different pairs. Use the same permitted references and a ten-minute cap. Time each trial from ticket creation to confirmed resolution, including any work after escalation. Report mean MTTR, resolved and unresolved counts, and the observed difference. Label the result as a small timed synthetic exercise.
-4. Write the evaluation report with versions, actual counts and denominators, representative errors, provider failures, synthetic label assumptions, and the risk that newly indexed fixes favor recommendations the system already makes.
+Run these checks on fixtures during development and use the 100-ticket tuning set for adjustments. Freeze the dataset, classifier, index, prompt, and retrieval and gate settings before the final run on the 200-ticket holdout. Save results by case and run ID so the report can point to the underlying evidence.
 
-**Completion check.** The report explains the measured results and limitations, includes the FR-09 manual comparison, and links each evaluation dimension to evidence from the frozen build.
+| Evaluation criterion | Steps and evidence to deliver |
+| --- | --- |
+| **Classification quality** | Compare predicted category, subcategory, and rule-derived priority against the reviewed labels and expected priorities. Produce confusion matrices, per-class precision and recall for category and subcategory, and priority accuracy. Check all nine impact and urgency combinations, plus missing values. Report counts for operationally important pairs such as account locked versus password reset, and explain how any observed misclassifications affect triage. |
+| **Duplicate retrieval quality** | Mark relevant historical tickets using offline cluster labels and the analyst's source permissions. Run hybrid and keyword-only retrieval with the same queries and permitted sources. On cases with an accessible true match, report precision and recall at 3 and 10 and mean reciprocal rank. Show a ranked example with a true duplicate and a hard negative. Report how often hard negatives rank in the top three or outrank the first true match. |
+| **Resolution usefulness** | Select up to 20 displayed recommendations across High and Medium where available. Have two reviewers independently mark whether each recommendation addresses the ticket, states an action the analyst can take with the known prerequisites, and supports each action with the cited excerpt. Record each rating and its reason, review disagreements together, and report the denominators and a representative failure when observed. |
+| **Confidence and fallback** | Check the expected outcome and reason for a strong match, weak evidence, no applicable evidence, conflicting fixes, critical ambiguity, and a version mismatch. Exercise all six design §10 reason codes, including validator rejection, provider failure, and an analyst decision that the ticket is unresolved. Record expected and observed outcomes. Insufficient or contradictory evidence must produce a handoff with no suggested fix. Count provider failures separately in the report. |
+| **Traceability** | Run T1–T7 from design §9. For each worked example, trace the classification to the recorded input fields, classifier version, and priority rule. Trace displayed candidates to source IDs and ranks in the frozen index and every recommended action to an authorized source excerpt. Verify the restricted case with both demo identities and check the exported records. Save test results and sanitized run records. |
+
+Run a timed manual baseline on five matched pairs of fresh synthetic scenarios. Each participant handles one manual and one assisted trial from different pairs. Use the same permitted references and a ten-minute cap. Time each trial from ticket creation to confirmed resolution, including any work after escalation. Report mean MTTR, resolved and unresolved counts, and the observed difference. Label the result as a small timed synthetic exercise.
+
+Include the frozen versions, sample sizes, observed errors, synthetic label assumptions, and risk that newly indexed fixes favor recommendations the system already makes. Also verify under-review articles, repeated submissions, and the review and reopen rules.
+
+**Completion check.** The report contains results and supporting evidence for all five criteria, plus the FR-09 manual comparison. Fix failed fallback, access, and traceability checks before release, and rerun the affected acceptance cases. Keep the original holdout results and record any changes made after that run.
 
 ## Stage 6 · Release and rehearse
 
 1. Deploy reviewed `main` and verify the shared URL, database persistence, environment configuration, and generation endpoint from a second device or fresh browser session.
-2. Prepare three worked examples covering a High recommendation, an escalation, and a restricted-access case. Show the input, classification, permitted candidates, and the outcome with source evidence or reason code.
+2. Prepare three worked examples covering a High recommendation, an escalation, and a restricted-access case. Show the input, classification, permitted candidates, and the outcome with source evidence or reason code. Use these examples to demonstrate the evaluation results during rehearsal.
 3. Update the README with local setup, architecture, environment variable names, demo URL, verification results, contributions, and known limitations. Rehearse the demo so everyone can trace a ticket from intake through the recorded outcome.
 
 **Completion check.** All five teammates can access and repeat the hosted demo. The prototype, report, examples, and README are ready for submission.
