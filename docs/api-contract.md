@@ -1,6 +1,6 @@
 # API contract for the IT Ticket Assistant
 
-This contract connects Streamlit to FastAPI for the synthetic v1 demo. The OpenAPI file defines every request, response, query parameter, and error body. Its `components.examples` contains ready-to-use JSON fixtures for frontend development and backend verification. Example IDs represent synthetic scenarios and can be reset between mock runs. [OpenAPI and fixtures](openapi.json)
+This is the v1 implementation baseline for the Streamlit and FastAPI demo. The OpenAPI file defines every request, response, query parameter, and error body. Its `components.examples` contains ready-to-use JSON fixtures for frontend development and backend verification. Example IDs represent synthetic scenarios and can be reset between mock runs. [OpenAPI and fixtures](openapi.json)
 
 ## Endpoints
 

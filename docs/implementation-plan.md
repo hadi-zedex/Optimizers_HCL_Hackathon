@@ -46,7 +46,7 @@ The selected embedding model supports local inference and uses the MIT license. 
 
 ### API agreement before parallel implementation
 
-The proposed routes, behavior, OpenAPI schemas, and shared example payloads are ready for frontend and backend review. [API contract](api-contract.md) · [OpenAPI and fixtures](openapi.json)
+Use the v1 contract as the shared implementation baseline for frontend and backend. [API contract](api-contract.md) · [OpenAPI and fixtures](openapi.json)
 
 Document methods, routes, request and response fields, required and optional values, stable IDs, timestamps, allowed statuses, errors, idempotent submission, and recommendation-display acknowledgement before splitting frontend and backend work. Cover ticket submission, run polling/results, source details, search, feedback, attempted actions, resolution, review, and export.
 

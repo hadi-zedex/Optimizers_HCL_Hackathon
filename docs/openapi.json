@@ -3,7 +3,7 @@
   "info": {
     "title": "IT Ticket Analysis and Resolution Assistant API",
     "version": "1.0.0",
-    "description": "Proposed Streamlit and FastAPI contract for the shared synthetic demo. See api-contract.md for behavior, lifecycle rules, and integration tests."
+    "description": "Version 1 Streamlit and FastAPI contract for the shared synthetic demo. See api-contract.md for behavior, lifecycle rules, and integration checks."
   },
   "servers": [{"url":"http://localhost:8000","description":"Local FastAPI"}],
   "paths": {
