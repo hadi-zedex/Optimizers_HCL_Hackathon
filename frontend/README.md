@@ -1,8 +1,8 @@
-# Ticket Desk frontend
+﻿# Ticket Desk frontends
 
-This Streamlit workspace follows the three-panel Ticket Desk guide: queue, ticket detail and reply draft, and AI analysis. The demo queue reads the 10 records in `data/it_ticket_dataset_v1/demo_tickets.csv`. The API client uses the checked-in [v1 contract](../docs/api-contract.md) and its examples. The pasted React guide's `GET /tickets`, `/analyze`, `/chat`, and `/replies` endpoints are not in this contract, so this frontend does not call them.
+The repository currently contains two frontend implementations for the same v1 API contract. **Vishnu C S** owns the Streamlit analyst interface in `streamlit_app.py` and `ticket_api.py`. **Thanha Fathima** owns the React/Vite workspace in `src/`. The team plan selects Streamlit for the hosted demo; the React workspace is a separate prototype. Run one frontend at a time.
 
-## Run the contract-fixture demo
+## Streamlit: Vishnu's contract-fixture demo
 
 From the repository root:
 
@@ -11,23 +11,36 @@ python -m pip install -r requirements.txt
 python -m streamlit run frontend/streamlit_app.py
 ```
 
-With `TICKET_API_BASE_URL` unset, the queue contains the 10 CSV demo tickets with their IDs, titles, descriptions, statuses, and priorities. Select `TCK-002601` and click **Suggest a solution** to see an evidence-gap handoff. You can still write and submit a manual demo reply. Demo replies and drafts are limited to the current Streamlit session. The new-ticket form has been removed.
+With `TICKET_API_BASE_URL` unset, the queue reads all 10 records from `data/it_ticket_dataset_v1/demo_tickets.csv`, preserving their IDs, titles, descriptions, statuses, and priorities. Select `TCK-002601` and click **Suggest a solution** to see an evidence-gap handoff. You can still write a manual demo reply. Demo replies and drafts last for the Streamlit session. The Streamlit new-ticket form has been removed.
 
-## Connect FastAPI
+For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface opens an existing ticket with `?ticket_id=<ticket ID>`, reads its details, polls the original run, acknowledges a displayed recommendation, reads versioned sources, records actions, and confirms outcomes. The v1 contract has no queue-listing, follow-up chat, or final-reply route. Unsupported controls are disabled in live mode. The API must be reachable from the Streamlit host.
 
-Set the API root including `/api/v1`, then start Streamlit:
-
-```powershell
-$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"
-python -m streamlit run frontend/streamlit_app.py
-```
-
-The live interface has no ticket-list route in v1 and no new-ticket form. Open an existing ticket by adding `?ticket_id=<ticket ID>` to the Streamlit URL. The interface reads `GET /tickets/{id}`, polls `GET /runs/{id}` while queued or running, acknowledges a displayed recommendation, and reads cited source details using the run's index version. Recording an action and confirming a ticket outcome use the v1 action and resolution routes. An in-flight POST key and payload hash are kept in the URL so a retry after refresh can reuse the same key. Backend failures leave the on-screen draft available.
-
-The v1 contract does not define follow-up chat or final-reply submission. Those controls are demo-only or disabled in live mode. Closing a ticket is separate from submitting a demo reply. The live API also needs to be reachable from the Streamlit host; when the frontend is hosted, `localhost` points to that host, not a teammate's computer.
-
-## Check
+Streamlit checks:
 
 ```powershell
-python -m unittest discover -s tests -p "test_ticket_api.py"
+python -m unittest discover -s tests -v
 ```
+
+## React/Vite: Thanha's Ticket Desk demo
+
+From `frontend/`, with Node.js 22.12 or later:
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open the URL printed by Vite. The default demo uses the first 10 rows from `data/it_ticket_dataset_v1/demo_tickets.csv`, keeping their IDs, titles, descriptions, status, and priority. These unresolved records have no reviewed demo procedures, so **Suggest a solution** shows **Needs review** until live analysis is connected. The UI can also create tickets manually. Demo submissions persist in browser local storage under `ticket-desk.demo.replies`; drafts and conversations are per-ticket for the page session.
+
+To connect FastAPI, copy `.env.example` to `.env.local`, set `VITE_API_BASE_URL=http://localhost:8000/api/v1`, and restart Vite. Allow the Vite origin in FastAPI CORS or use a same-origin proxy. Open an existing live ticket by ID with `?ticket=<ticket_id>`. Analysis polls the ticket's original run and shows cited steps or handoff reasons. `VITE_DESK_EXTENSIONS=true` enables queue, chat, and reply routes only if the backend implements the additional endpoints described in the frontend guide; these are outside `docs/openapi.json`.
+
+React checks and build:
+
+```powershell
+npx.cmd playwright install chromium
+npm.cmd test
+npm.cmd run build
+npm.cmd run preview
+```
+
+If Microsoft Edge is installed, set `$env:PLAYWRIGHT_CHANNEL="msedge"` to use it for browser tests. Serve `dist/` on a static host.
