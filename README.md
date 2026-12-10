@@ -47,7 +47,7 @@ Complete this section as implementation progresses.
 | Prerequisites, dependency installation, and run commands | [Streamlit setup](frontend/README.md) and [backend setup](docs/backend.md) |
 | Required environment variables | [Backend environment example](.env.example) and [frontend environment example](frontend/.env.example) |
 | Shared deployed demo URL | Pending deployment |
-| Verification steps and actual results | [Live Streamlit rehearsal](frontend/README.md#panel-rehearsal) and [holdout evaluation and MTTR protocol](docs/evaluation.md) |
+| Verification steps and actual results | [Demo readiness and functional coverage](docs/demo-readiness.md), [holdout evaluation and MTTR protocol](docs/evaluation.md) |
 | Individual contributions and PRs | Vishnu C S: Streamlit; Thanha Fathima: React/Vite; Vinayak Vinod: FastAPI and local integration checks |
 | Known limitations | Authentication and access filtering deferred, free hosting feasibility pending |
 

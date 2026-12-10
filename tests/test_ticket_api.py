@@ -1,3 +1,4 @@
+import csv
 import json
 import sys
 import unittest
@@ -27,11 +28,15 @@ class TicketApiTests(unittest.TestCase):
         self.assertEqual(run["status"], "recommended")
         self.assertTrue(run["suggestions"][0]["steps"][0]["citations"])
 
-    def test_demo_queue_has_twenty_distinct_tickets(self):
+    def test_demo_queue_matches_ten_csv_tickets(self):
         tickets = ticket_api.demo_tickets()
-        self.assertEqual(len(tickets), 20)
-        self.assertEqual(len({t["ticket_id"] for t in tickets}), 20)
-        self.assertEqual(tickets[0]["ticket_id"], "IT-1042")
+        with ticket_api.DEMO_CSV_PATH.open(newline="", encoding="utf-8-sig") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(tickets), 10)
+        self.assertEqual(len({t["ticket_id"] for t in tickets}), 10)
+        for ticket, row in zip(tickets, rows[:10]):
+            for field in ("ticket_id", "title", "description", "priority", "status"):
+                self.assertEqual(ticket[field], row[field])
 
     def test_post_requires_idempotency_key(self):
         with patch.object(ticket_api, "DEMO_MODE", False):

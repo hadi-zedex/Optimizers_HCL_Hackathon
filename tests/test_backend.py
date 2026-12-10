@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from src.backend.analysis import Generator
 from src.backend.contract import SPEC, timestamp, validate
+from src.backend.knowledge import gate
 from src.backend.main import create_app
 from src.backend.store import Store
 
@@ -259,3 +260,20 @@ def test_shared_queue_previews_without_analysis_and_reuses_run(client):
     assert metrics["tickets_with_confirmed_resolution"] == 1
     assert metrics["mttr_seconds"] == (timestamp(closed["resolved_at"]) -
                                        timestamp(closed["created_at"])).total_seconds()
+
+
+def test_conflicting_procedures_cannot_pass_the_evidence_gate():
+    ticket = {
+        "title": "Finance App sign-in loop", "description": "Returned to sign-in with FIN-SESSION-12.",
+        "application": "Finance App", "app_version": "5.2", "environment": "Production",
+    }
+    common = {
+        "source_type": "knowledge_article", "description": None,
+        "prerequisites": ["FIN-SESSION-12"], "application": "Finance App",
+        "applicable_versions": ["5.2"], "environment": "Production",
+    }
+    sources = [
+        {**common, "procedure": "1. Clear the saved Finance App session."},
+        {**common, "procedure": "1. Keep the current Finance App session and contact its owner."},
+    ]
+    assert gate(ticket, sources) == ("CONFLICT", [])

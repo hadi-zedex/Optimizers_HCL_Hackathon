@@ -27,6 +27,28 @@ From the repository root, run:
 
 The JSON contains per-class precision and recall, confusion matrices, ranks, and observed gates. The default run evaluates the lightweight retrieval mode used in the local rehearsal. Use `--retrieval bge` with the dense dependencies and the agreed model configuration before making claims about dense retrieval.
 
+## BGE and Chroma rerun
+
+The same 200 held-out tickets were evaluated with BAAI/bge-small-en-v1.5
+revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, Chroma, and BM25 on the same
+frozen historical snapshot. Classification accuracy was unchanged.
+
+| Dense hybrid measure | Dense result | Keyword-only reference |
+| --- | ---: | ---: |
+| Precision at 3 | 99.8% | 100% |
+| Precision at 10 | 85.4% | 78.2% |
+| Recall at 10 | 39.2% | 36.2% |
+| MRR at 10 | 1.00 | 1.00 |
+
+No designated look-alike appeared in the dense top ten across 30 hard-negative queries.
+The gate allowed 45 of 124 expected recommendations and labeled the other 79
+NO_EVIDENCE. It again assigned NO_EVIDENCE to all 20 ambiguous reference cases. It
+agreed with 91 of 190 nonrestricted reference cases. The dense gains do not remove
+the gate coverage and explanation gaps. This run stopped before generation.
+
+See the [demo readiness review](demo-readiness.md) for the live integration checks
+and the full requirement-by-requirement status.
+
 ## Mean time to resolve (MTTR)
 
 The Streamlit metrics view reports the mean from ticket creation to the first analyst-confirmed resolution. It includes tickets resolved after a handoff, shows tickets without confirmation separately, and keeps recommendation latency separate. Untouched synthetic inbox previews do not count as submitted tickets. When a seeded item enters analysis, its demo creation time is set to the intake time. Real integrations should pass the original creation time from their ticketing system.

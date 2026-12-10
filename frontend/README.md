@@ -1,8 +1,8 @@
-﻿# Ticket Desk frontends
+# Ticket Desk frontends
 
 The repository currently contains two frontend implementations for the same v1 API contract. **Vishnu C S** owns the Streamlit analyst interface in `streamlit_app.py` and `ticket_api.py`. **Thanha Fathima** owns the React/Vite workspace in `src/`. The team plan selects Streamlit for the hosted demo; the React workspace is a separate prototype. Run one frontend at a time.
 
-## Streamlit: Vishnu's contract-fixture demo
+## Streamlit: panel workspace
 
 From the repository root:
 
@@ -11,7 +11,10 @@ python -m pip install -r requirements.txt
 python -m streamlit run frontend/streamlit_app.py
 ```
 
-With `TICKET_API_BASE_URL` unset, the queue has 20 sample tickets. Select `IT-1042`, click **Suggest a solution**, inspect the citation, copy the answer into the editable reply, and submit a demo reply. Other tickets show an evidence-gap handoff. Demo replies and drafts last for the Streamlit session.
+With `TICKET_API_BASE_URL` unset, Vishnu's standalone workspace uses the 10 synthetic CSV tickets.
+Select `TCK-002601` and click **Suggest a solution** to try a fixture handoff. You can write and
+submit a demo reply for that session. For live recommendations, queue analysis, analyst outcomes,
+and metrics, connect FastAPI.
 
 For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface submits tickets with an idempotency key, reads ticket details, polls the original run, acknowledges a displayed recommendation, reads versioned sources, records actions, and confirms outcomes. The shared live queue shows synthetic incoming tickets and stored tickets across sessions. Pick an incoming ticket to preview it, then choose **Analyze ticket**. Reopen an analyzed ticket from the queue to read its original run. The selected ticket ID is kept in the URL for refresh recovery. The API must be reachable from the Streamlit host.
 
@@ -21,6 +24,10 @@ Repository checks:
 python -m pip install pytest
 python -m pytest -q
 ```
+
+In live mode, use **Related cases and feedback** to rate evidence and confirm a duplicate,
+**Audit and export** to save the run record, and **Source search** for metadata filters.
+The **Metrics & evaluation** view shows confirmed MTTR and the held-out results.
 
 ## Panel rehearsal
 
@@ -41,7 +48,7 @@ the exact source action. For the shared demo set the Groq key and generation
 mode in the backend's environment, use PostgreSQL, and point the hosted
 Streamlit app at the public FastAPI URL ending in `/api/v1`.
 
-See **Metrics & evaluation** for the measured workflow metrics and the [held-out results and manual MTTR protocol](../docs/evaluation.md).
+See the [demo readiness review](../docs/demo-readiness.md) and the [held-out results and manual MTTR protocol](../docs/evaluation.md).
 
 ## React/Vite: Thanha's Ticket Desk demo
 

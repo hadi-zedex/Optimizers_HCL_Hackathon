@@ -9,6 +9,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from analyst_tools import evidence_controls, source_search_panel
+
 from ticket_api import (
     API_BASE_URL,
     DEMO_MODE,
@@ -52,8 +54,11 @@ st.markdown(
 
 def initialize() -> None:
     state = st.session_state
-    if "tickets" not in state:
+    if "tickets" not in state or (DEMO_MODE and state.get("demo_queue_source") != "demo_tickets.csv"):
         state.tickets = demo_tickets() if DEMO_MODE else []
+        if DEMO_MODE:
+            state.demo_queue_source = "demo_tickets.csv"
+            state.selected_id = state.tickets[0]["ticket_id"] if state.tickets else None
         if not DEMO_MODE and st.query_params.get("ticket_id"):
             try:
                 state.tickets.append(get_ticket(st.query_params["ticket_id"]))
@@ -61,7 +66,7 @@ def initialize() -> None:
                 state.restore_error = str(exc)
     if "selected_id" not in state:
         state.selected_id = state.tickets[0]["ticket_id"] if state.tickets else None
-    for name in ("runs", "messages", "receipts", "acknowledged", "actions", "drafts"):
+    for name in ("runs", "messages", "receipts", "reply_errors", "acknowledged", "drafts"):
         if name not in state:
             state[name] = {}
 
@@ -89,7 +94,7 @@ def save_draft(ticket_id: str) -> None:
 
 def copy_to_reply(ticket_id: str, answer: str) -> None:
     key = f"draft_{ticket_id}"
-    existing = st.session_state.drafts.get(ticket_id, st.session_state.get(key, ""))
+    existing = st.session_state.get(key, st.session_state.drafts.get(ticket_id, ""))
     updated = f"{existing.rstrip()}\n\n{answer}".strip() if existing else answer
     st.session_state.drafts[ticket_id] = updated
     st.session_state[key] = updated
@@ -97,7 +102,12 @@ def copy_to_reply(ticket_id: str, answer: str) -> None:
 
 def submit_demo_reply(ticket_id: str) -> None:
     key = f"draft_{ticket_id}"
-    st.session_state.receipts[ticket_id] = st.session_state.drafts.get(ticket_id, st.session_state.get(key, ""))
+    text = st.session_state.get(key, st.session_state.drafts.get(ticket_id, ""))
+    if not text.strip():
+        st.session_state.reply_errors[ticket_id] = "Write a reply before submitting."
+        return
+    st.session_state.reply_errors.pop(ticket_id, None)
+    st.session_state.receipts[ticket_id] = text
     st.session_state.drafts[ticket_id] = ""
     st.session_state[key] = ""
 
@@ -244,8 +254,13 @@ def live_queue_panel() -> None:
     with st.container(height=470, border=False):
         for item in page["items"]:
             queue_id, ticket_id = item["queue_id"], item["ticket_id"]
-            label = f"{QUEUE_STATUSES[item['status']]}: {item['title']}"
-            if not st.button(label, key=f"queue_{queue_id}", use_container_width=True):
+            selected = (item == st.session_state.get("incoming_ticket") or
+                        (ticket_id and ticket_id == st.session_state.selected_id and not st.session_state.get("incoming_ticket")))
+            label = f"{QUEUE_STATUSES[item['status']]} | {item['title']}"
+            if selected:
+                label = "? " + label
+            if not st.button(label, key=f"queue_{queue_id}", use_container_width=True,
+                             type="primary" if selected else "secondary"):
                 continue
             if not ticket_id:
                 st.session_state.incoming_ticket = item
@@ -313,6 +328,8 @@ def metrics_panel() -> None:
                        "including tickets resolved after a handoff. Pending inbox previews have no run.")
             st.caption("Recommendation latency measures first display. A manual MTTR comparison requires "
                        "separate timed analyst trials.")
+            ratings = metrics["suggestion_feedback_counts"]
+            st.caption("Recommendation feedback: " + ", ".join(f"{name} {count}" for name, count in ratings.items()))
             if metrics["escalations_by_reason"]:
                 st.dataframe(metrics["escalations_by_reason"], hide_index=True)
             st.download_button("Download metrics", json.dumps(metrics, indent=2),
@@ -327,10 +344,17 @@ def reply_panel(ticket: dict) -> None:
     ticket_id = ticket["ticket_id"]
     st.caption(f"{ticket_id}  ·  {ticket.get('status', 'open').title()}")
     st.title(ticket["title"])
+    classification = st.session_state.runs.get(ticket_id, {}).get("classification", {})
     st.caption(
-        f"Priority: {st.session_state.runs.get(ticket_id, {}).get('classification', {}).get('priority', 'Pending')}"
-        f"   ·   Category: {st.session_state.runs.get(ticket_id, {}).get('classification', {}).get('category', ticket.get('category', 'Pending'))}"
+        f"Priority: {classification.get('priority') or ticket.get('priority') or 'Pending'}"
+        f" | Category: {classification.get('category') or ticket.get('category') or 'Awaiting analysis'}"
     )
+    if classification:
+        st.caption(
+            f"{classification['subcategory']} | Classifier score: {classification['model_score']:.0%}"
+        )
+        if classification.get("priority_review_required"):
+            st.warning(classification["priority_reason"])
     st.divider()
     st.subheader("Description")
     st.write(ticket.get("description", ""))
@@ -351,34 +375,47 @@ def reply_panel(ticket: dict) -> None:
             "Review and edit your reply", key=widget_key, height=145,
             label_visibility="collapsed", on_change=save_draft, args=(ticket_id,),
         )
-    draft = st.session_state.get(widget_key, "")
-    if DEMO_MODE:
-        with submit_col:
+    with submit_col:
+        if DEMO_MODE:
             st.button(
-                "Submit", type="primary", disabled=not draft.strip(), key=f"reply_submit_{ticket_id}",
+                "Submit", type="primary", key=f"reply_submit_{ticket_id}",
                 on_click=submit_demo_reply, args=(ticket_id,), use_container_width=True,
             )
     if DEMO_MODE:
+        st.caption("Demo submission: saves the reply for this browser session only.")
+        if ticket_id in st.session_state.reply_errors:
+            st.warning(st.session_state.reply_errors[ticket_id])
         if ticket_id in st.session_state.receipts:
-            st.success("Demo reply submitted. The ticket remains open.")
-            st.caption("Saved this session only; no backend reply endpoint exists in the v1 contract.")
+            st.success(f"Demo reply submitted for {ticket_id}. Ticket status is unchanged.")
+            st.write(st.session_state.receipts[ticket_id])
     else:
         st.caption("Draft text stays in this session.")
 
+
+    if not DEMO_MODE:
+        ticket_workflow_panel(ticket)
+
+
+def ticket_workflow_panel(ticket: dict) -> None:
+    ticket_id = ticket["ticket_id"]
+    run = st.session_state.runs.get(ticket_id)
+    linked_steps = {(item["suggestion_id"], step["step_id"]): step["instruction"]
+                    for item in (run or {}).get("suggestions", []) for step in item["steps"]}
     with st.expander("Record attempted action and outcome"):
         with st.form(f"action_{ticket_id}"):
             actor = st.text_input("Analyst label", value="demo-analyst", key=f"action_actor_{ticket_id}")
             action = st.text_area("Action tried", key=f"action_desc_{ticket_id}")
             outcome = st.text_input("Outcome", key=f"action_outcome_{ticket_id}")
+            linked = st.selectbox("Related recommendation step", [None, *linked_steps],
+                                  format_func=lambda value: linked_steps[value] if value else "Manual action") if linked_steps else None
             save_action = st.form_submit_button("Record action")
         if save_action:
             if not actor.strip() or not action.strip() or not outcome.strip():
                 st.error("Complete all action fields.")
-            elif DEMO_MODE:
-                st.session_state.actions.setdefault(ticket_id, []).append({"description": action, "outcome": outcome})
-                st.success("Demo action recorded for this session.")
             else:
                 payload = {"actor_label": actor.strip(), "description": action.strip(), "outcome": outcome.strip()}
+                if linked:
+                    payload.update(run_id=run["run_id"], suggestion_id=linked[0], step_id=linked[1])
                 key = retry_key(f"action:{ticket_id}", payload)
                 try:
                     record_action(ticket_id, payload, key)
@@ -398,10 +435,6 @@ def reply_panel(ticket: dict) -> None:
             if save_outcome:
                 if not resolver.strip():
                     st.error("Enter an analyst label.")
-                elif DEMO_MODE:
-                    ticket["status"] = "resolved" if decision == "resolved" else "escalated"
-                    st.success("Demo outcome recorded for this session.")
-                    st.rerun()
                 else:
                     payload = {"actor_label": resolver.strip(), "decision": decision}
                     if note.strip():
@@ -490,6 +523,7 @@ def assistant_panel(ticket: dict) -> bool:
                 st.write(step["instruction"])
                 for citation in step["citations"]:
                     st.caption(f"Source {citation['source_id']}: {citation['excerpt']}")
+                    st.write(citation["support_reason"])
                     source_detail(run, citation["source_id"])
             answer = "\n".join(step["instruction"] for step in suggestion["steps"])
             st.button(
@@ -527,13 +561,18 @@ if st.session_state.get("restore_error"):
     st.warning(f"Could not restore the selected ticket: {st.session_state.restore_error}")
 st.divider()
 
-view = st.radio("Workspace view", ("Tickets", "Metrics & evaluation"), horizontal=True,
+views = ("Tickets", "Metrics & evaluation") if DEMO_MODE else ("Tickets", "Source search", "Metrics & evaluation")
+view = st.radio("Workspace view", views, horizontal=True,
                 label_visibility="collapsed")
+if view == "Source search":
+    source_search_panel()
+    st.stop()
 if view == "Metrics & evaluation":
     metrics_panel()
     st.stop()
 
-new_ticket_form()
+if not DEMO_MODE:
+    new_ticket_form()
 queue_col, detail_col, assistant_col = st.columns([24, 45, 31], gap="medium")
 with queue_col:
     queue_panel()
@@ -547,6 +586,10 @@ elif ticket:
         reply_panel(ticket)
     with assistant_col:
         pending = assistant_panel(ticket)
+        run = st.session_state.runs.get(ticket["ticket_id"])
+        if not DEMO_MODE and run and run["status"] in ("recommended", "escalated"):
+            evidence_controls(ticket, run, retry_key=retry_key, clear_retry_key=clear_retry_key,
+                              show_error=show_api_error)
     if pending:
         time.sleep(2)
         try:
