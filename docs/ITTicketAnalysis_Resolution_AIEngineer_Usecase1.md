@@ -57,3 +57,9 @@ Build an assistant that analyzes incoming tickets, identifies similar historical
 - Synthetic or de-identified ticket data may be used, and any generated labels or assumptions must be clearly identified.
 
 - Sensitive ticket content and access restrictions must be respected in retrieval, display and exported results.
+
+## Team demo implementation note
+
+The brief above preserves the organizer requirements. The team has moved authentication, access selectors, and permission-based source filtering to future scope. The demo uses shared access to synthetic records. Record the resulting access-restriction gap and deferred T5 in the evaluation report. FR-07 metadata search filters remain in scope.
+
+The selected implementation uses FastAPI, Streamlit, LangChain, Chroma, PostgreSQL, BAAI/bge-small-en-v1.5 embeddings, and Groq openai/gpt-oss-120b generation. Free hosting targets are Streamlit Community Cloud, Neon Free, and provisionally Render Free. See [the implementation plan](implementation-plan.md) for recovery, masking, API agreement, and evaluation steps.

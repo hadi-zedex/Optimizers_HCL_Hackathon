@@ -39,7 +39,11 @@ git pull --ff-only origin main
 5. Integrate and verify the essential story early, then add remaining mandatory behavior.
 6. Hold short walkthroughs so each member can trace an example through the application.
 
-Temporary fixtures may support parallel work, but they must be replaced with real behavior before a story is complete.
+Agree and commit the FastAPI OpenAPI contract and JSON fixtures before parallel frontend and backend work. Include request and response fields, IDs, timestamps, missing values, errors, run statuses, and idempotent submission. Streamlit can develop against the fixtures while FastAPI implements the same contract. Integrate a real submission and result early and coordinate contract changes.
+
+Use the stack and free hosting choices in [the implementation plan](implementation-plan.md). Authentication, access selectors, and permission-based filtering are future scope. Preserve source metadata and report T5 as deferred. Task assignments follow team agreement.
+
+Temporary fixtures support parallel work. Replace them with real behavior before a story is complete.
 
 ## Deployment
 

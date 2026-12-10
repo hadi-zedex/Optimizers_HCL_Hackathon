@@ -1,6 +1,19 @@
-# documentation final - v1 - after design verification by panel
+# IT Ticket Assistant design v1 with current demo decisions
 
 ---
+
+## Current demo revision
+
+The team has deferred authentication, access selectors, and permission-based source filtering to future scope. All loaded synthetic sources have the same demo access. Retain access_level and assignment_group metadata. Source status, version, prerequisites, and applicability checks remain active. T5 and the participant brief's access-restriction requirement are deferred and must appear as gaps in the evaluation report. The original brief remains the requirement reference.
+
+Use FastAPI and Streamlit, LangChain for a fixed RAG pipeline, Chroma for vectors, and PostgreSQL for backend state and durable source and embedding records. Restore Chroma from PostgreSQL after restart. Use BAAI/bge-small-en-v1.5 on backend CPU and Groq free-plan openai/gpt-oss-120b with strict JSON output followed by citation and action-support validation. Each ticket has one generation call.
+
+Host Streamlit on Community Cloud, PostgreSQL on Neon Free, and FastAPI provisionally on Render Free. Test embedding and Chroma memory use and index restoration before accepting the backend deployment. All hosting and model services must stay within their free allowances.
+
+Use one document per source by default. Check token lengths and split oversized sources by section, preserving parent IDs and citation text. Mask structured reporter names and recognizable email addresses and phone numbers before classification, embedding, generation, and audit. Preserve application names, versions, and error codes and use consistent masked text for indexing, display, and excerpt validation.
+
+Detailed implementation stages and the API agreement required for parallel frontend and backend work are recorded in [the implementation plan](implementation-plan.md).
+
 
 ## 1. Purpose
 
@@ -14,7 +27,7 @@ The assistant analyzes an incoming ticket, retrieves similar historical tickets 
 
 - Ticket intake and validation
 - Classification of category, subcategory, and priority, with confidence scores
-- Access filtering of candidate sources
+- Privacy masking before analysis and indexing
 - Hybrid retrieval (vector and keyword) merged with Reciprocal Rank Fusion
 - An evidence gate that decides whether a grounded recommendation is allowed
 - Grounded generation from supplied evidence only
@@ -24,7 +37,9 @@ The assistant analyzes an incoming ticket, retrieves similar historical tickets 
 - Structured escalation handoff
 - Audit logging, export, and timestamp capture
 
-**Out of scope (version 1):**
+**Future scope and exclusions for the current demo:**
+
+- Authentication, access selectors, and permission-based source filtering
 
 - Automatic ticket closure
 - Privileged remediation or any production ITSM change
@@ -37,9 +52,9 @@ The assistant analyzes an incoming ticket, retrieves similar historical tickets 
 
 ```mermaid
 flowchart TD
-    A["Analyst submits ticket"] --> B["Validate, assign ID, record received_at"]
+    A["Analyst submits ticket"] --> B["Validate, mask, assign ID, record received_at"]
     B --> C["Classify category and subcategory<br/>priority from impact and urgency rules, else unknown"]
-    C --> D["Apply access filter to all candidate sources"]
+    C --> D["Select sources by status"]
     D --> E["Hybrid retrieval<br/>vector top 10 and keyword top 10"]
     E --> F["Merge with RRF<br/>keep up to 3 distinct sources"]
     F --> G{"Evidence gate<br/>applicable, non-conflicting resolution?"}
@@ -75,29 +90,25 @@ The analyst enters title and description. Optional fields are service, applicati
 
 ### Node B: Validate, assign ID, record received_at
 
-The API validates required fields and types, assigns a ticket ID, and records `received_at`. If the ticket carries an original creation time, it is kept as `created_at`. Otherwise, the submission time is labeled as creation time for the demo.
+The API validates required fields and types, applies the masking rule above, assigns a ticket ID, and records `received_at`. If the ticket carries an original creation time, it is kept as `created_at`. Otherwise, the submission time is labeled as creation time for the demo.
 
 Invalid input is rejected with a clear message. It never reaches classification.
 
 ### Node C: Classify and set priority
 
-Predict category and subcategory from the frozen taxonomy (Section 8.1).
+Predict category and subcategory from the frozen taxonomy (Section 8.3).
 
 Show classifier confidence as a model score. Do not call it a calibrated probability unless calibration has been checked. Keep classifier confidence separate from retrieval scores and evidence strength.
 
-Priority comes from the impact and urgency rule (Section 8.2). If impact or urgency is missing, priority is `unknown` and the ticket is flagged for review. Priority is not predicted freely.
+Priority comes from the impact and urgency rule (Section 8.5). If impact or urgency is missing, priority is `unknown` and the ticket is flagged for review. Priority is not predicted freely.
 
-### Node D: Apply access filter to all candidate sources
+### Node D: Select eligible sources
 
-Before any retrieval result can reach the model or the display, every candidate source is checked against the requesting user's access rights. Restricted sources the user cannot see are removed from the candidate set here.
-
-Applying the filter before retrieval means restricted text is never ranked, shown, or sent to the LLM. Filtering after ranking would still let restricted content influence the order of results, so the filter sits upstream.
-
-Test T5 (Section 9) checks this node.
+Select resolved historical tickets and approved knowledge articles for resolution retrieval. Retain access metadata for future permission enforcement. The demo searches loaded synthetic sources under one shared access context. Authentication and access filtering, including T5, are future scope.
 
 ### Node E: Hybrid retrieval
 
-Run two searches over the filtered candidate set:
+Run two searches over the status-eligible candidate set:
 
 - Vector search over embeddings, returning the top 10.
 - Keyword search over the index, returning the top 10.
@@ -193,13 +204,13 @@ The time this node is displayed is recorded as `recommendation_at`.
 
 ### Node K: Analyst feedback
 
-Feedback is recorded at two levels, as defined in Section 6.
+Feedback is recorded at two levels, as defined in Section 5.
 
 - Per candidate: Useful, Incorrect, or Unresolved
 - Per suggestion: Useful, Incorrect, or Unresolved
 - Action tried: a step the analyst performed, stored with its outcome
 
-Feedback is stored with the run ID and the analyst ID. It does not change the ticket's state.
+Feedback is stored with the run ID and the self-declared analyst label. It does not change the ticket's state.
 
 ### Node L: Analyst confirms resolved?
 
@@ -220,7 +231,7 @@ The handoff contains:
 
 - Ticket summary and known facts
 - Missing or unknown context
-- Related sources considered, with their access status
+- Related sources considered, with retained access metadata
 - Actions the analyst tried and their outcomes
 - Escalation reason, from a fixed list (see Section 10)
 - Routing suggestion, only where the routing rule supports one
@@ -246,7 +257,7 @@ Every run is recorded (Section 7). Records are written for Nodes B, C, F, G, H, 
 | Suggestion | Action tried | A step performed, with outcome |
 | Ticket | Resolved | Analyst confirms resolution (Node L) |
 
-Feedback record fields: `feedback_id`, `run_id`, `target_type` (candidate, suggestion, or action), `target_id`, `label`, `analyst_id`, `created_at`, and an optional short note. Notes must not contain restricted ticket content.
+Feedback record fields: `feedback_id`, `run_id`, `target_type` (candidate, suggestion, or action), `target_id`, `label`, `analyst_id`, `created_at`, and an optional short note. Apply the same privacy masking rule to feedback notes. Analyst labels are self-declared in this demo.
 
 ## 6. Timestamps
 
@@ -265,13 +276,13 @@ MTTR is measured end to end, from `created_at` to `resolved_at`, for every ticke
 
 ## 7. Audit and Export (Node O)
 
-Each run produces one record containing: run ID, configuration (model, prompt version, index version, RRF c value), input fields (masked where required), classification and confidence, candidates with ranks and access check result, suggestion or escalation with cited IDs and excerpts, feedback, and timestamps.
+Each run produces one record containing: run ID, configuration (model, prompt version, index version, RRF c value), input fields (masked where required), classification and confidence, candidates with ranks and retained access metadata, with access enforcement marked deferred, suggestion or escalation with cited IDs and excerpts, feedback, and timestamps.
 
 Export rules:
 
-- An export contains only items the requesting user may see. Restricted items are removed from the file, not hidden.
-- Restricted ticket text is never exported. Only IDs appear.
-- Each export is logged with who exported it and when.
+- Export masked demo records with source IDs and configuration versions.
+- Permission-based export restrictions are future scope.
+- Each export records a self-declared operator label and timestamp.
 - Runs where a check failed are exported with the failure reason, not as valid recommendations.
 
 ## 8. Dataset and Reference Definitions
@@ -280,7 +291,7 @@ Export rules:
 
 This section defines the synthetic dataset the IT Ticket Assistant is built and evaluated on, and the rules that govern how the historical index grows after evaluation. The dataset is synthetic. All labels are assumptions written by the project team, as the Participant Brief permits.
 
-Precedence applies in this order. The Problem Statement and Participant Brief governs over everything in this section. Section 8.18 (Index Update Rules) governs over Section 3 of Documentation v2 where they differ. Otherwise, this section governs.
+Precedence applies in this order. The Problem Statement and Participant Brief governs over everything in this section. Section 8.18 governs live index updates. The current demo revision above records the team's access-control deferral.
 
 | Set | Tickets | In historical database? | Used for |
 | --- | --- | --- | --- |
@@ -300,7 +311,7 @@ Evaluation, tuning, and demo tickets are new reports, generated separately from 
 
 **Messy text, clean answer keys.** Ticket text is written in realistic, untidy style. Labels are assigned during generation and checked, so evaluation measures the system and not the generator's mistakes.
 
-**Labels are hidden from the system.** Answer-key columns exist only in separate answer-key files. The system never receives them.
+**Label handling.** Runtime retrieval and generation exclude answer-key fields. Offline classifier training joins historical ticket IDs to historical reviewed labels. Held-out labels are reserved for scoring.
 
 **Realism is deliberate.** Typos, shorthand, pasted errors, duplicates, missing fields, and occasional disputed labels are included in proportions that match real help desks.
 
@@ -352,7 +363,7 @@ Real reporters often overstate urgency. Some tickets record a reporter-requested
 | Ordinary single tickets | 300 | Unique problems, typical queue traffic |
 | Hard-negative look-alikes | 60 | Similar wording, different root cause (see 8.9) |
 | Ambiguous or missing-field tickets | 60 | Tests unknown handling |
-| Restricted-access tickets | 80 | Tests access filtering |
+| Restricted-access tickets | 80 | Retained metadata for future access tests |
 | **Total** | **2,300** |  |
 
 #### 8.6.2 Time Span
@@ -389,7 +400,7 @@ Each set is generated after the historical database and uses the same taxonomy a
 | Duplicates of historical clusters | 100 | Duplicate retrieval quality |
 | Hard negatives | 30 | Separating root cause from wording |
 | Ambiguous or missing-field | 20 | Unknown and escalation paths |
-| Restricted-access | 10 | Access filter |
+| Restricted-access | 10 | Access testing deferred, report separately |
 | Ordinary | 40 | Typical queue traffic |
 
 #### 8.7.3 Demo Set (10 Tickets)
@@ -399,7 +410,7 @@ Each set is generated after the historical database and uses the same taxonomy a
 | Strong match with applicable fix | 4 | Full recommendation with evidence |
 | Partial or weak evidence | 2 | Escalation with handoff |
 | No applicable evidence | 2 | Escalation with reason NO_EVIDENCE |
-| Restricted-access | 1 | Access filter in action |
+| Restricted-access | 1 | Access metadata retained, enforcement deferred |
 | Ambiguous | 1 | Unknown priority and review flag |
 
 The demo set uses scenarios the team has already tested on the evaluation set, so the demonstration reflects measured behavior.
@@ -520,7 +531,7 @@ A small share of descriptions are frustrated, for example "this is the third tim
 
 **Approved articles (25)** are indexed and retrieved. Each has article_id, title, steps, prerequisites, category, subcategory, application, applicable_versions, owner, version, approved_on, review_date, status (approved), access_level, and related_clusters.
 
-Each approved article covers 1 to 3 clusters. About 20 of the 60 clusters have an approved article, and the other 40 have none. Each article's steps reflect the fix for its linked clusters, written in clean procedural form. Three approved articles are restricted, so the access filter covers articles as well as tickets.
+Each approved article covers 1 to 3 clusters. About 20 of the 60 clusters have an approved article, and the other 40 have none. Each article's steps reflect the fix for its linked clusters, written in clean procedural form. Three approved articles carry restricted metadata for future access tests. The current demo applies shared access to loaded sources.
 
 **Under-review articles (2)** are present in the dataset with status under_review. They are not indexed. A test confirms that they never appear in any recommendation.
 
@@ -590,7 +601,7 @@ The dataset is accepted only when every check passes.
 
 ### 8.18 Index Update Rules
 
-This subsection governs how finalised tickets enter the historical index. It replaces Section 3 of Documentation v2 where they differ. It does not change the fixed 2,300-ticket historical database in 8.6.
+This subsection governs how finalised tickets enter the historical index. It does not change the fixed 2,300-ticket historical database in 8.6.
 
 #### 8.18.1 Decision
 
@@ -604,7 +615,7 @@ Tickets resolved without using a recommendation are stored in the audit store on
 
 #### 8.18.2 Definitions
 
-**Recommendation used.** At least one of the following happened on the ticket: the analyst marked the suggestion as Useful (Node K), or the analyst recorded an action tried that came from a suggested resolution. A ticket marked Useful with no action taken from the suggestion does not count as use.
+**Recommendation used.** The analyst recorded an attempted action linked to a suggested step. Useful feedback alone leaves review eligibility unchanged.
 
 **Eligible for review.** Resolved (Node L = Yes) and recommendation used.
 
@@ -620,11 +631,11 @@ The index is frozen during an evaluation run. Approved tickets collected during 
 
 A reopened ticket keeps its original index entry. The reopen is recorded, and the entry returns to review before it is trusted again.
 
-Access level is copied from the ticket. Restricted tickets are indexed with their restriction and filtered at Node D as usual.
+Access level is copied from the ticket. Retain restricted metadata in new entries for future access filtering. Current demo access is shared.
 
 #### 8.18.4 Reviewer Role
 
-The reviewer must not be the analyst who resolved the ticket. This prevents a single person from approving their own fix. The reviewer checks four things: that the fix matches the symptoms, that the application version is correct, that the notes are clear enough to cite, and that the ticket contains no restricted content that should not be indexed.
+Record self-declared analyst and reviewer labels and reject matching labels for this demo. The reviewer checks that the fix matches the symptoms, the application version is correct, and the masked notes are clear enough to cite. Retain access metadata for future enforcement. Authenticated reviewer identity is future scope.
 
 #### 8.18.5 Resolution Workflow
 
@@ -649,13 +660,13 @@ The 2,300-ticket historical database is fixed for evaluation. The rules in 8.18 
 
 ### 8.19 Open Points
 
-1. **Reopened historical tickets.** About 5% of the historical database has status Reopened. Under 8.18.3, a reopened entry returns to review before it is trusted again. Because the historical database is fixed, these entries remain indexed as generated. The team should confirm whether the review-back rule applies to them or only to live reopens.
+1. **Reopened historical tickets.** Preserve these records in the fixed history and related-case view. Exclude their fixes from resolution evidence pending review. Live reopened entries return to review before reuse as resolution evidence.
 2. **Cluster separation wording.** Section 8.8 requires that no cluster is shared between tuning and evaluation. The validation check in 8.15 uses the looser wording "in a way that leaks a fix." The stricter rule in 8.8 is adopted here.
 3. **Reliance on relabelled labels.** The 2% relabelling rate is an assumption, as stated in 8.13 and 8.17, and must be reported as such.
 
 ## 9. Traceability Tests
 
-Run on every output. They need no LLM and no human reviewer.
+Run T1 through T4, T6, and T7 on applicable outputs. T5 is deferred to the future access-control implementation.
 
 | Test | Checks | Node | Pass condition |
 | --- | --- | --- | --- |
@@ -663,7 +674,7 @@ Run on every output. They need no LLM and no human reviewer.
 | T2 | Excerpt is genuine | I | Every excerpt appears in its source after whitespace normalization |
 | T3 | Candidate is real | E, J | Every displayed candidate ID exists in the index |
 | T4 | Label is valid | C | Category, subcategory, and priority come from the taxonomy and rule |
-| T5 | Access is respected | D, O | A user without access never sees the restricted item in output or export |
+| T5 | Access is respected, future scope | D, O | Deferred. Implement permission-aware retrieval, display, and export before claiming this test passes |
 | T6 | Escalation is clean | X | Escalated output contains no resolution steps |
 | T7 | Strength is backed | J | A High label requires at least one cited source |
 
@@ -692,14 +703,17 @@ Evaluation follows Section 4 of the brief and maps each dimension to nodes.
 | Duplicate retrieval quality | E, F | Precision and recall at k, and MRR, using cluster labels; compare with keyword-only results; hard negatives as the key test |
 | Resolution usefulness | H, J, K | Analyst review of relevance, actionability, and source support, on a small set with two reviewers |
 | Confidence and fallback | G, P, I | Weak, contradictory, and off-topic tickets must escalate with a correct reason; none should appear as High |
-| Traceability | I, O | Automated tests T1 to T7 |
+| Traceability | I, O | T1 through T4, T6, T7 and source-to-action evidence. T5 deferred |
 
 Additional operating measures: first-touch resolution rate (tickets confirmed resolved without escalation), escalation rate by reason code, suggestion accuracy (share marked Useful), wrong-fix rate (share marked Incorrect), MTTR end to end (Section 6), and reopen rate.
 
-Required examples: at least three worked examples showing input, classification, candidates, recommendation, and source evidence, covering one High recommendation, one escalation, and one restricted-access case.
+Required examples: at least three worked examples showing input, classification, candidates, recommendation, and source evidence, covering one High recommendation, one escalation, and one hard-negative look-alike case. The original restricted-access demonstration is deferred.
+
+For the unrestricted demo, original evaluator access-conditioned expected sources need a separate offline benchmark policy. Preserve the original answer key, score against status-eligible and applicable sources under shared demo access, and report the restricted scenarios and deferred T5 separately.
 
 ## 12. Assumptions and Limitations
 
+- Authentication and access enforcement are deferred. Reviewer and analyst labels are self-declared.
 - Data is synthetic. Labels are assumptions written by the project team.
 - The gate threshold is tuned on a validation split and may not generalize.
 - Classifier probabilities are uncalibrated unless checked.
@@ -708,10 +722,10 @@ Required examples: at least three worked examples showing input, classification,
 - MTTR is end to end and includes technician time after escalation. It reflects the whole resolution path and not the assistant alone.
 - The LLM can still write incorrect text despite grounding and validation. Node I reduces this risk but does not remove it.
 
-## 13. Open Decisions
+## 13. Recorded decisions
 
-1. **Privacy masking.** The flowchart has no masking step. The brief requires sensitive content to be respected in retrieval, display, and export, which access filtering covers. Decide whether an explicit masking step should be added before Node C.
-2. **Recommendation timestamp.** `recommendation_at` is set at Node J. Confirm that this satisfies FR-09 for the timing report.
+1. **Privacy masking.** Apply the current demo revision's masking rule before classification, embedding, generation, and audit.
+2. **Recommendation timestamp.** `recommendation_at` is set at Node J. Capture the first successful UI display acknowledgement for FR-09.
 3. **MTTR baseline.** Decided, following panel guidance: MTTR is measured end to end, from `created_at` to `resolved_at`, for all resolved tickets (Section 6). Technician time is not measured separately, so MTTR shows the whole resolution path and does not isolate the assistant's contribution.
 4. **Escalation policy.** Version 1 follows the brief: escalate when evidence is insufficient. Any future clarification or diagnostic-loop step is out of scope until version 1 is evaluated.
 
