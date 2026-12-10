@@ -13,7 +13,7 @@ python -m streamlit run frontend/streamlit_app.py
 
 With `TICKET_API_BASE_URL` unset, the queue reads all 10 records from `data/it_ticket_dataset_v1/demo_tickets.csv`, preserving their IDs, titles, descriptions, statuses, and priorities. Select `TCK-002601` and click **Suggest a solution** to see an evidence-gap handoff. You can still write a manual demo reply. Demo replies and drafts last for the Streamlit session. The Streamlit new-ticket form has been removed.
 
-For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface opens an existing ticket with `?ticket_id=<ticket ID>`, reads its details, polls the original run, acknowledges a displayed recommendation, reads versioned sources, records actions, and confirms outcomes. The v1 contract has no queue-listing, follow-up chat, or final-reply route. Unsupported controls are disabled in live mode. The API must be reachable from the Streamlit host.
+For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface opens an existing ticket with `?ticket_id=<ticket ID>`, reads its details, polls the original run, acknowledges a displayed recommendation, and reads versioned sources. The Streamlit action and ticket-outcome controls have been removed. The v1 contract has no queue-listing, follow-up chat, or final-reply route. Unsupported controls are disabled in live mode. The API must be reachable from the Streamlit host.
 
 Streamlit checks:
 

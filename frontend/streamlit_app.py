@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import time
 
 import streamlit as st
@@ -19,9 +17,6 @@ from ticket_api import (
     get_run,
     get_source,
     get_ticket,
-    new_key,
-    record_action,
-    resolve_ticket,
 )
 
 
@@ -59,7 +54,7 @@ def initialize() -> None:
                 state.restore_error = str(exc)
     if "selected_id" not in state:
         state.selected_id = state.tickets[0]["ticket_id"] if state.tickets else None
-    for name in ("runs", "messages", "receipts", "acknowledged", "actions", "drafts"):
+    for name in ("runs", "messages", "receipts", "reply_errors", "acknowledged", "drafts"):
         if name not in state:
             state[name] = {}
 
@@ -86,7 +81,7 @@ def save_draft(ticket_id: str) -> None:
 
 def copy_to_reply(ticket_id: str, answer: str) -> None:
     key = f"draft_{ticket_id}"
-    existing = st.session_state.drafts.get(ticket_id, st.session_state.get(key, ""))
+    existing = st.session_state.get(key, st.session_state.drafts.get(ticket_id, ""))
     updated = f"{existing.rstrip()}\n\n{answer}".strip() if existing else answer
     st.session_state.drafts[ticket_id] = updated
     st.session_state[key] = updated
@@ -94,7 +89,12 @@ def copy_to_reply(ticket_id: str, answer: str) -> None:
 
 def submit_demo_reply(ticket_id: str) -> None:
     key = f"draft_{ticket_id}"
-    st.session_state.receipts[ticket_id] = st.session_state.drafts.get(ticket_id, st.session_state.get(key, ""))
+    text = st.session_state.get(key, st.session_state.drafts.get(ticket_id, ""))
+    if not text.strip():
+        st.session_state.reply_errors[ticket_id] = "Write a reply before submitting."
+        return
+    st.session_state.reply_errors.pop(ticket_id, None)
+    st.session_state.receipts[ticket_id] = text
     st.session_state.drafts[ticket_id] = ""
     st.session_state[key] = ""
 
@@ -105,34 +105,6 @@ def load_analysis(ticket: dict) -> None:
         st.session_state.runs[ticket_id] = demo_run(ticket_id)
         return
     st.session_state.runs[ticket_id] = get_run(ticket["run_id"])
-
-
-def retry_key(kind: str, payload: dict) -> str:
-    """Keep an in-flight POST key through a browser refresh or lost response."""
-    body_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
-    if (
-        st.query_params.get("pending_kind") == kind
-        and st.query_params.get("pending_hash") == body_hash
-        and st.query_params.get("pending_key")
-    ):
-        return st.query_params["pending_key"]
-    key = new_key()
-    st.query_params["pending_kind"] = kind
-    st.query_params["pending_hash"] = body_hash
-    st.query_params["pending_key"] = key
-    return key
-
-
-def clear_retry_key() -> None:
-    for name in ("pending_kind", "pending_hash", "pending_key"):
-        if name in st.query_params:
-            del st.query_params[name]
-
-
-def show_api_error(exc: ApiError) -> None:
-    st.error(str(exc))
-    for field in exc.fields:
-        st.caption(f"{field.get('field', 'Input')}: {field.get('message', 'Check this value.')}")
 
 
 def queue_panel() -> None:
@@ -180,71 +152,23 @@ def reply_panel(ticket: dict) -> None:
             "Review and edit your reply", key=widget_key, height=145,
             label_visibility="collapsed", on_change=save_draft, args=(ticket_id,),
         )
-    draft = st.session_state.get(widget_key, "")
     with submit_col:
         if DEMO_MODE:
             st.button(
-                "Submit", type="primary", disabled=not draft.strip(), key=f"reply_submit_{ticket_id}",
+                "Submit", type="primary", key=f"reply_submit_{ticket_id}",
                 on_click=submit_demo_reply, args=(ticket_id,), use_container_width=True,
             )
         else:
             st.button("Submit", disabled=True, key=f"reply_submit_{ticket_id}", use_container_width=True)
     if DEMO_MODE:
+        st.caption("Demo submission: saves the reply for this browser session only.")
+        if ticket_id in st.session_state.reply_errors:
+            st.warning(st.session_state.reply_errors[ticket_id])
         if ticket_id in st.session_state.receipts:
-            st.success("Demo reply submitted. The ticket remains open.")
-            st.caption("Saved this session only; no backend reply endpoint exists in the v1 contract.")
+            st.success(f"Demo reply submitted for {ticket_id}. Ticket status is unchanged.")
+            st.write(st.session_state.receipts[ticket_id])
     else:
         st.caption("Reply submission needs a backend endpoint; the v1 contract does not define one. Your draft remains in this session.")
-
-    with st.expander("Record attempted action and outcome"):
-        with st.form(f"action_{ticket_id}"):
-            actor = st.text_input("Analyst label", value="demo-analyst", key=f"action_actor_{ticket_id}")
-            action = st.text_area("Action tried", key=f"action_desc_{ticket_id}")
-            outcome = st.text_input("Outcome", key=f"action_outcome_{ticket_id}")
-            save_action = st.form_submit_button("Record action")
-        if save_action:
-            if not actor.strip() or not action.strip() or not outcome.strip():
-                st.error("Complete all action fields.")
-            elif DEMO_MODE:
-                st.session_state.actions.setdefault(ticket_id, []).append({"description": action, "outcome": outcome})
-                st.success("Demo action recorded for this session.")
-            else:
-                payload = {"actor_label": actor.strip(), "description": action.strip(), "outcome": outcome.strip()}
-                key = retry_key(f"action:{ticket_id}", payload)
-                try:
-                    record_action(ticket_id, payload, key)
-                    clear_retry_key()
-                    st.success("Action recorded.")
-                except ApiError as exc:
-                    show_api_error(exc)
-
-    run = st.session_state.runs.get(ticket_id)
-    if run and run["status"] in ("recommended", "escalated") and ticket.get("status") != "resolved":
-        with st.expander("Confirm ticket outcome"):
-            with st.form(f"resolution_{ticket_id}"):
-                resolver = st.text_input("Analyst label", value="demo-analyst", key=f"resolver_{ticket_id}")
-                decision = st.selectbox("Decision", ["resolved", "unresolved"], key=f"decision_{ticket_id}")
-                note = st.text_area("Note (optional)", key=f"resolution_note_{ticket_id}")
-                save_outcome = st.form_submit_button("Confirm outcome")
-            if save_outcome:
-                if not resolver.strip():
-                    st.error("Enter an analyst label.")
-                elif DEMO_MODE:
-                    ticket["status"] = "resolved" if decision == "resolved" else "escalated"
-                    st.success("Demo outcome recorded for this session.")
-                    st.rerun()
-                else:
-                    payload = {"actor_label": resolver.strip(), "decision": decision}
-                    if note.strip():
-                        payload["note"] = note.strip()
-                    key = retry_key(f"resolution:{ticket_id}", payload)
-                    try:
-                        updated = resolve_ticket(ticket_id, payload, key)
-                        ticket.update(updated)
-                        clear_retry_key()
-                        st.rerun()
-                    except ApiError as exc:
-                        show_api_error(exc)
 
 
 def source_detail(run: dict, source_id: str) -> None:
