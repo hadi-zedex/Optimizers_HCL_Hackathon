@@ -7,7 +7,7 @@ import os
 import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 
@@ -64,6 +64,23 @@ def new_key() -> str:
 
 def submit_ticket(payload: dict, key: str) -> dict:
     return request("POST", "/tickets", payload, key)
+
+
+def get_queue(query: str = "", status: str | None = None, *, offset: int = 0) -> dict:
+    params = {"limit": 20, "offset": offset}
+    if query.strip():
+        params["q"] = query.strip()
+    if status:
+        params["status"] = status
+    return request("GET", "/queue?" + urlencode(params))
+
+
+def analyze_queue_ticket(queue_id: str, key: str) -> dict:
+    return request("POST", f"/queue/{quote(queue_id, safe='')}/analysis", key=key)
+
+
+def get_metrics() -> dict:
+    return request("GET", "/metrics")
 
 
 def get_ticket(ticket_id: str) -> dict:

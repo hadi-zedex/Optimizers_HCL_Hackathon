@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from pathlib import Path
 
 import streamlit as st
 
@@ -13,9 +14,12 @@ from ticket_api import (
     DEMO_MODE,
     ApiError,
     acknowledge_display,
+    analyze_queue_ticket,
     demo_run,
     demo_tickets,
     fixture,
+    get_metrics,
+    get_queue,
     get_run,
     get_source,
     get_ticket,
@@ -74,6 +78,7 @@ def select_ticket(ticket_id: str) -> None:
     if current:
         st.session_state.drafts[current] = st.session_state.get(f"draft_{current}", st.session_state.drafts.get(current, ""))
     st.session_state.selected_id = ticket_id
+    st.session_state.incoming_ticket = None
     if not DEMO_MODE:
         st.query_params["ticket_id"] = ticket_id
 
@@ -134,8 +139,7 @@ def show_api_error(exc: ApiError) -> None:
 
 
 def new_ticket_form() -> None:
-    with st.sidebar:
-        st.subheader("New ticket")
+    with st.sidebar, st.expander("New ticket", expanded=DEMO_MODE):
         st.caption("Submit a ticket to start one analysis run.")
         with st.form("new_ticket", clear_on_submit=False):
             title = st.text_input("Title", max_chars=200)
@@ -179,12 +183,16 @@ def new_ticket_form() -> None:
                 return
         st.session_state.tickets.insert(0, ticket)
         st.session_state.selected_id = ticket["ticket_id"]
+        st.session_state.incoming_ticket = None
         if not DEMO_MODE:
             st.query_params["ticket_id"] = ticket["ticket_id"]
         st.rerun()
 
 
 def queue_panel() -> None:
+    if not DEMO_MODE:
+        live_queue_panel()
+        return
     st.subheader(f"Ticket queue  ·  {len(st.session_state.tickets)}")
     with st.container(height=660, border=False):
         if not st.session_state.tickets:
@@ -201,6 +209,118 @@ def queue_panel() -> None:
                 on_click=select_ticket,
                 args=(ticket_id,),
             )
+
+
+QUEUE_STATUSES = {
+    None: "All statuses", "awaiting_analysis": "Awaiting analysis", "open": "Open",
+    "escalated": "Escalated", "resolved": "Resolved", "reopened": "Reopened",
+}
+
+
+def queue_page(offset=0) -> None:
+    st.session_state.queue_offset = offset
+
+
+def remember_ticket(ticket: dict) -> None:
+    ticket_id = ticket["ticket_id"]
+    other_tickets = [item for item in st.session_state.tickets if item["ticket_id"] != ticket_id]
+    st.session_state.tickets = [ticket, *other_tickets]
+    select_ticket(ticket_id)
+
+
+def live_queue_panel() -> None:
+    st.subheader("Ticket queue")
+    query = st.text_input("Search tickets", max_chars=200, on_change=queue_page)
+    status = st.selectbox("Status", list(QUEUE_STATUSES), format_func=QUEUE_STATUSES.get, on_change=queue_page)
+    offset = st.session_state.get("queue_offset", 0)
+    try:
+        page = get_queue(query, status, offset=offset)
+    except ApiError as exc:
+        show_api_error(exc)
+        return
+    st.caption(f"{page['total']} matching tickets")
+    if not page["items"]:
+        st.info("No tickets match these filters.")
+    with st.container(height=470, border=False):
+        for item in page["items"]:
+            queue_id, ticket_id = item["queue_id"], item["ticket_id"]
+            label = f"{QUEUE_STATUSES[item['status']]}: {item['title']}"
+            if not st.button(label, key=f"queue_{queue_id}", use_container_width=True):
+                continue
+            if not ticket_id:
+                st.session_state.incoming_ticket = item
+                if "ticket_id" in st.query_params:
+                    del st.query_params["ticket_id"]
+                continue
+            try:
+                remember_ticket(get_ticket(ticket_id))
+            except ApiError as exc:
+                show_api_error(exc)
+    if page["total"] > page["limit"] or offset:
+        prev, nxt = st.columns(2)
+        prev.button("Previous", disabled=offset == 0, on_click=queue_page,
+                    args=(max(0, offset - page["limit"]),))
+        nxt.button("Next", disabled=offset + page["limit"] >= page["total"],
+                   on_click=queue_page, args=(offset + page["limit"],))
+
+
+def incoming_ticket_panel(item: dict) -> None:
+    st.caption(item["queue_id"])
+    st.title(item["title"])
+    st.write(item["description"])
+    for name, field in (("Application", "application"), ("Version", "app_version"),
+                        ("Environment", "environment"), ("Error", "exact_error")):
+        if item.get(field):
+            st.write(f"**{name}:** {item[field]}")
+    if st.button("Analyze ticket", type="primary"):
+        key = retry_key(f"queue:{item['queue_id']}", {})
+        try:
+            accepted = analyze_queue_ticket(item["queue_id"], key)
+            remember_ticket(get_ticket(accepted["ticket_id"]))
+            clear_retry_key()
+            st.rerun()
+        except ApiError as exc:
+            show_api_error(exc)
+
+
+def duration(seconds: float | None) -> str:
+    if seconds is None:
+        return "No data"
+    if seconds < 60:
+        return f"{seconds:.1f} s"
+    return f"{seconds / 60:.1f} min"
+
+
+def metrics_panel() -> None:
+    st.subheader("Service desk metrics")
+    if DEMO_MODE:
+        st.info("Connect FastAPI to see measured ticket outcomes.")
+    else:
+        try:
+            metrics = get_metrics()
+        except ApiError as exc:
+            show_api_error(exc)
+        else:
+            cols = st.columns(3)
+            cols[0].metric("Submitted tickets", metrics["tickets_received"])
+            cols[1].metric("Confirmed resolutions", metrics["tickets_with_confirmed_resolution"])
+            cols[2].metric("Without confirmed resolution", metrics["tickets_without_confirmed_resolution"])
+            cols = st.columns(3)
+            cols[0].metric("Mean time to resolve (MTTR)", duration(metrics["mttr_seconds"]))
+            cols[1].metric("Mean recommendation latency", duration(metrics["mean_recommendation_latency_seconds"]))
+            cols[2].metric("First-touch resolutions", metrics["first_touch_resolved"])
+            st.caption("MTTR is measured from ticket creation to the first analyst-confirmed resolution, "
+                       "including tickets resolved after a handoff. Pending inbox previews have no run.")
+            st.caption("Recommendation latency measures first display. A manual MTTR comparison requires "
+                       "separate timed analyst trials.")
+            if metrics["escalations_by_reason"]:
+                st.dataframe(metrics["escalations_by_reason"], hide_index=True)
+            st.download_button("Download metrics", json.dumps(metrics, indent=2),
+                               "ticket-metrics.json", "application/json")
+    with st.expander("Evaluation results and manual MTTR protocol"):
+        report = Path(__file__).resolve().parents[1] / "docs" / "evaluation.md"
+        if report.exists():
+            st.markdown(report.read_text(encoding="utf-8"))
 
 
 def reply_panel(ticket: dict) -> None:
@@ -221,7 +341,7 @@ def reply_panel(ticket: dict) -> None:
         st.warning(ticket["latest_handoff"]["summary"])
 
     st.divider()
-    st.subheader("Your reply")
+    st.subheader("Your reply" if DEMO_MODE else "Draft analyst reply")
     widget_key = f"draft_{ticket_id}"
     if widget_key not in st.session_state:
         st.session_state[widget_key] = st.session_state.drafts.get(ticket_id, "")
@@ -232,20 +352,18 @@ def reply_panel(ticket: dict) -> None:
             label_visibility="collapsed", on_change=save_draft, args=(ticket_id,),
         )
     draft = st.session_state.get(widget_key, "")
-    with submit_col:
-        if DEMO_MODE:
+    if DEMO_MODE:
+        with submit_col:
             st.button(
                 "Submit", type="primary", disabled=not draft.strip(), key=f"reply_submit_{ticket_id}",
                 on_click=submit_demo_reply, args=(ticket_id,), use_container_width=True,
             )
-        else:
-            st.button("Submit", disabled=True, key=f"reply_submit_{ticket_id}", use_container_width=True)
     if DEMO_MODE:
         if ticket_id in st.session_state.receipts:
             st.success("Demo reply submitted. The ticket remains open.")
             st.caption("Saved this session only; no backend reply endpoint exists in the v1 contract.")
     else:
-        st.caption("Reply submission needs a backend endpoint; the v1 contract does not define one. Your draft remains in this session.")
+        st.caption("Draft text stays in this session.")
 
     with st.expander("Record attempted action and outcome"):
         with st.form(f"action_{ticket_id}"):
@@ -346,6 +464,10 @@ def assistant_panel(ticket: dict) -> bool:
         handoff = run["handoff"]
         st.warning(f"Needs review · {handoff['reason_code']}")
         st.write(handoff["summary"])
+        if handoff["missing_context"]:
+            st.caption("Missing context: " + ", ".join(field.replace("_", " ") for field in handoff["missing_context"]))
+        if handoff["routing_suggestion"]:
+            st.caption("Suggested routing: " + handoff["routing_suggestion"])
         for source_id in handoff.get("considered_source_ids", []):
             source_detail(run, source_id)
         return False
@@ -391,14 +513,10 @@ def assistant_panel(ticket: dict) -> bool:
         for asked, answer in st.session_state.messages.get(ticket_id, []):
             st.info(asked)
             st.write(answer)
-    else:
-        st.text_input("Ask a follow-up…", disabled=True, key=f"followup_{ticket_id}")
-        st.caption("Follow-up chat needs a backend route; it is not in the v1 contract.")
     return False
 
 
 initialize()
-new_ticket_form()
 header_left, header_right = st.columns([8, 1])
 with header_left:
     st.markdown("## ▣ Ticket Desk")
@@ -409,11 +527,22 @@ if st.session_state.get("restore_error"):
     st.warning(f"Could not restore the selected ticket: {st.session_state.restore_error}")
 st.divider()
 
+view = st.radio("Workspace view", ("Tickets", "Metrics & evaluation"), horizontal=True,
+                label_visibility="collapsed")
+if view == "Metrics & evaluation":
+    metrics_panel()
+    st.stop()
+
+new_ticket_form()
 queue_col, detail_col, assistant_col = st.columns([24, 45, 31], gap="medium")
 with queue_col:
     queue_panel()
 ticket = selected_ticket()
-if ticket:
+incoming = st.session_state.get("incoming_ticket")
+if incoming:
+    with detail_col:
+        incoming_ticket_panel(incoming)
+elif ticket:
     with detail_col:
         reply_panel(ticket)
     with assistant_col:
@@ -427,4 +556,4 @@ if ticket:
         st.rerun()
 else:
     with detail_col:
-        st.info("Select a ticket or submit one from the sidebar.")
+        st.info("Select a ticket from the queue to get started.")

@@ -4,6 +4,7 @@ from statistics import mean
 
 from .analysis import handoff
 from .contract import APIError, SCHEMAS, in_range, invalid, now, timestamp, uid
+from .inbox import demo_inbox
 from .knowledge import mask, source_text, tokens
 
 TERMINAL = {"recommended", "escalated", "failed"}
@@ -92,6 +93,45 @@ def submitTicket(db, path, query, body):
     db.put("run", run_id, ticket_id)
     db.put("job", ticket_id, {"id": ticket_id, "received_at": received, "claim": None, "lease": 0})
     return dict(ticket_id=ticket_id, run_id=run_id, run_url=f"/api/v1/runs/{run_id}")
+
+
+def getQueue(db, path, query, body):
+    imported = {entry["queue_id"]: entry["accepted"]["ticket_id"] for entry in db.all("inbox")}
+    seeded_ticket_ids = {ticket_id: queue_id for queue_id, ticket_id in imported.items()}
+    cases = sorted(db.all("ticket"), key=lambda case: case["ticket"]["received_at"], reverse=True)
+    items = [
+        queue_item(seeded_ticket_ids.get(ticket["ticket_id"], ticket["ticket_id"]), ticket)
+        for ticket in (case["ticket"] for case in cases)
+    ]
+    items.extend(queue_item(key, intake) for key, intake in demo_inbox().items() if key not in imported)
+    q, status = query.get("q", "").casefold(), query.get("status")
+    return page([item for item in items
+                 if (not status or status == item["status"]) and
+                 q in " ".join(item[key] or "" for key in
+                               ("queue_id", "title", "description", "application")).casefold()], query)
+
+
+def queue_item(queue_id, ticket):
+    return dict(queue_id=queue_id, ticket_id=ticket.get("ticket_id"),
+                status=ticket.get("status", "awaiting_analysis"),
+                **{key: ticket.get(key) for key in ("title", "description", "application",
+                                                      "app_version", "environment", "exact_error")})
+
+
+def analyzeQueueTicket(db, path, query, body):
+    queue_id = path["queue_id"]
+    existing = db.get("inbox", queue_id)
+    if existing:
+        return existing["accepted"]
+    intake = demo_inbox().get(queue_id)
+    if intake is None:
+        raise APIError(404, "NOT_FOUND", "This incoming ticket was not found.")
+    properties = SCHEMAS["TicketSubmission"]["properties"]
+    payload = {key: intake.get(key, [] if prop.get("type") == "array" else None)
+               for key, prop in properties.items()}
+    accepted = submitTicket(db, path, query, payload)
+    db.put("inbox", queue_id, {"queue_id": queue_id, "accepted": accepted})
+    return accepted
 
 
 def getTicket(db, path, query, body):

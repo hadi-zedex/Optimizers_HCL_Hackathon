@@ -99,7 +99,7 @@ def create_app(database_url=None, *, generator=None, retrieval_mode=None, freeze
             path, query, key = parameters(request, spec)
             body = await request_body(request, spec)
             result = await run_in_threadpool(perform, operation, method, request.url.path, path, query, body, key)
-            headers = {"Location": result["run_url"]} if operation == "submitTicket" else {}
+            headers = {"Location": result["run_url"]} if status == 202 and "run_url" in result else {}
             return JSONResponse(result, status_code=status, headers=headers)
         return handle
 
