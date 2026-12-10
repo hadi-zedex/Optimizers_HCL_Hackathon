@@ -1,0 +1,119 @@
+{
+  "dataset_version": "1.0.0",
+  "seed": 20261210,
+  "synthetic": true,
+  "source": "Panel-verified documentation, Section 8",
+  "counts": {
+    "historical": 2300,
+    "tuning": 100,
+    "evaluation": 200,
+    "demo": 10,
+    "articles": 27
+  },
+  "split_mix": {
+    "historical": {
+      "duplicate": 1800,
+      "ordinary": 300,
+      "hard_negative": 60,
+      "ambiguous": 60,
+      "restricted": 80
+    },
+    "tuning": {
+      "duplicate": 50,
+      "hard_negative": 15,
+      "ambiguous": 10,
+      "restricted": 5,
+      "ordinary": 20
+    },
+    "evaluation": {
+      "duplicate": 100,
+      "hard_negative": 30,
+      "ambiguous": 20,
+      "restricted": 10,
+      "ordinary": 40
+    },
+    "demo": {
+      "strong": 4,
+      "weak": 2,
+      "no_evidence": 2,
+      "restricted": 1,
+      "ambiguous": 1
+    }
+  },
+  "historical_status_counts": {
+    "Resolved": 1840,
+    "Escalated": 230,
+    "Unresolved": 115,
+    "Reopened": 115
+  },
+  "note_style_counts": {
+    "clear": 460,
+    "copied_chat": 345,
+    "pasted_detail": 230,
+    "shorthand": 690,
+    "minimal": 345,
+    "vague": 230
+  },
+  "department_counts": {
+    "HR": 511,
+    "Finance": 541,
+    "Operations": 499,
+    "Sales": 452,
+    "Engineering": 291,
+    "Customer Support": 316
+  },
+  "evaluation_expected_outcome_counts": {
+    "recommend": 124,
+    "NO_EVIDENCE": 56,
+    "AMBIGUOUS": 20
+  },
+  "sha256": {
+    "demo_tickets.csv": "829244fcb2dded2fba9f2c42b615d0e35939ad2518f83e9c26384eed4f57f07f",
+    "evaluation_tickets.csv": "f6806167e5ff3a6df68496eff2fe22bf4dd4a025471182b0bd514134b62059c8",
+    "historical_tickets.csv": "5d87dcaa2e9150a32475e38fed85f59667c51010fd816ed99575ac3cb28f0701",
+    "knowledge_articles.csv": "778c0c58383d929fb4d18b9e42723d51b9034e8d1b5fbfc7eafabee7ef56d942",
+    "tuning_tickets.csv": "cff6bc4b4ea734003a9011fa1dd1857f34ae4b1e4be5962efdae40585343cb6b",
+    "answer_key.csv": "db3e69bdacdabc826da482b2cfd9dfcfb223ae7b9a99faf11590f329397bcf2d",
+    "review_sample.csv": "1962695ecbca97c75143d1836e4283156d7a41925ea1c525cb02f80dfe56aaca"
+  },
+  "validation": {
+    "counts_and_set_composition": "pass",
+    "unique_ids_and_disjoint_ticket_sets": "pass",
+    "tuning_evaluation_cluster_separation": "pass",
+    "date_windows": "pass",
+    "chronological_timestamps": "pass",
+    "historical_status_mix": "pass",
+    "resolution_timestamp_status": "pass",
+    "reopen_count_status": "pass",
+    "taxonomy": "pass",
+    "intake_does_not_expose_predictions_or_outcomes": "pass",
+    "priority": "pass",
+    "application_versions": "pass",
+    "reporter_department_consistency": "pass",
+    "answer_key_separation": "pass",
+    "restricted_tickets_per_set": "pass",
+    "approved_and_restricted_articles": "pass",
+    "relabel_counts": "pass",
+    "hard_negatives_have_different_cause_same_title": "pass",
+    "note_style_mix": "pass",
+    "pasted_detail_contains_error_code": "pass",
+    "cluster_count_sizes": "pass",
+    "ordinary_historical_unique_roots": "pass",
+    "unique_title_description_pairs": "pass",
+    "demo_scenarios_and_expected_decisions": "pass",
+    "expected_evidence_access_and_status": "pass",
+    "expected_sources_match_application_and_version": "pass",
+    "heldout_hard_negative_coverage": "pass",
+    "ticket_and_article_answer_key_alignment": "pass",
+    "csv_readback": "pass"
+  },
+  "random_realism_review_sample_count": 131,
+  "notes": [
+    "An original resolved_at is retained on reopened historical cases.",
+    "Minimal resolved notes retain a short action to satisfy the source-fix rule. Vague notes can omit it.",
+    "All 230 pasted-detail notes contain a scenario-specific error code. Held-out recurring reports have independently written symptom and context phrasing.",
+    "Intake and historical ticket files have category and subcategory columns unfilled. Reviewed labels are evaluator-only.",
+    "Expected outcomes are scenario labels for a standard access run, not application benchmark results.",
+    "Reviewed a reproducible 131-ticket sample for ticket voice, believable impact, and closure notes. The generator preserves synthetic variation and is not a substitute for service desk review."
+  ]
+}

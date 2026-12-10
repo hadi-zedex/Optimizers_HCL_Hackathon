@@ -1,0 +1,6 @@
+{
+  "F": "supplier ageing,expense claims,invoice approvals,purchase orders,travel advances,budget review,cost allocations,payment batches,month-end close,cash forecast,project expenses,vendor onboarding,reimbursements,credit notes,asset register",
+  "V": "HQ East,Dispatch Annex,Warehouse North,Building B reception,Fleet desk,Training Suite,Regional Office West,Field Operations,Customer Service Hub,Engineering floor,Finance wing,Sales floor,Distribution Centre,HR office,Branch South",
+  "M": "Sales desk,Finance operations,Training calendar,HR onboarding,Returns desk,Dispatch queue,Facilities mailbox,Customer escalations,Accounts payable,Vendor relations,Engineering alerts,Payroll desk,Travel support,Field service,Order tracking",
+  "I": "contractor onboarding,shift scheduling,travel approval,staff directory,payroll self-service,fleet roster,engineering releases,purchase approvals,finance reporting,training access,customer cases,operations board,warehouse intake,sales reporting,asset bookings"
+}
