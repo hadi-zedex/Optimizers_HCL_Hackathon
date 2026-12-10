@@ -22,7 +22,6 @@ from ticket_api import (
     new_key,
     record_action,
     resolve_ticket,
-    submit_ticket,
 )
 
 
@@ -48,8 +47,11 @@ st.markdown(
 
 def initialize() -> None:
     state = st.session_state
-    if "tickets" not in state:
+    if "tickets" not in state or (DEMO_MODE and state.get("demo_queue_source") != "demo_tickets.csv"):
         state.tickets = demo_tickets() if DEMO_MODE else []
+        if DEMO_MODE:
+            state.demo_queue_source = "demo_tickets.csv"
+            state.selected_id = state.tickets[0]["ticket_id"] if state.tickets else None
         if not DEMO_MODE and st.query_params.get("ticket_id"):
             try:
                 state.tickets.append(get_ticket(st.query_params["ticket_id"]))
@@ -133,50 +135,11 @@ def show_api_error(exc: ApiError) -> None:
         st.caption(f"{field.get('field', 'Input')}: {field.get('message', 'Check this value.')}")
 
 
-def new_ticket_form() -> None:
-    with st.sidebar:
-        st.subheader("New ticket")
-        st.caption("Submit a ticket to start one analysis run.")
-        with st.form("new_ticket", clear_on_submit=False):
-            title = st.text_input("Title")
-            description = st.text_area("Description")
-            impact = st.selectbox("Impact", ["Unknown", "low", "medium", "high"])
-            urgency = st.selectbox("Urgency", ["Unknown", "low", "medium", "high"])
-            submitted = st.form_submit_button("Submit ticket", type="primary")
-        if not submitted:
-            return
-        if not title.strip() or not description.strip():
-            st.error("Enter a title and description.")
-            return
-        payload = {"title": title.strip(), "description": description.strip()}
-        if impact != "Unknown":
-            payload["impact"] = impact
-        if urgency != "Unknown":
-            payload["urgency"] = urgency
-        if DEMO_MODE:
-            ticket_id = f"IT-{1042 - len(st.session_state.tickets)}"
-            ticket = {**payload, "ticket_id": ticket_id, "run_id": f"run-demo-{ticket_id[3:]}", "status": "open"}
-        else:
-            key = retry_key("submit-ticket", payload)
-            try:
-                accepted = submit_ticket(payload, key)
-                ticket = get_ticket(accepted["ticket_id"])
-                clear_retry_key()
-            except ApiError as exc:
-                show_api_error(exc)
-                return
-        st.session_state.tickets.insert(0, ticket)
-        st.session_state.selected_id = ticket["ticket_id"]
-        if not DEMO_MODE:
-            st.query_params["ticket_id"] = ticket["ticket_id"]
-        st.rerun()
-
-
 def queue_panel() -> None:
     st.subheader(f"Ticket queue  ·  {len(st.session_state.tickets)}")
     with st.container(height=660, border=False):
         if not st.session_state.tickets:
-            st.info("Submit a ticket from the sidebar to begin.")
+            st.info("Open an existing ticket with ?ticket_id=<ticket ID> in the URL.")
         for ticket in st.session_state.tickets:
             ticket_id = ticket["ticket_id"]
             selected = ticket_id == st.session_state.selected_id
@@ -195,9 +158,10 @@ def reply_panel(ticket: dict) -> None:
     ticket_id = ticket["ticket_id"]
     st.caption(f"{ticket_id}  ·  {ticket.get('status', 'open').title()}")
     st.title(ticket["title"])
+    classification = st.session_state.runs.get(ticket_id, {}).get("classification", {})
     st.caption(
-        f"Priority: {st.session_state.runs.get(ticket_id, {}).get('classification', {}).get('priority', 'Pending')}"
-        f"   ·   Category: {st.session_state.runs.get(ticket_id, {}).get('classification', {}).get('category', ticket.get('category', 'Pending'))}"
+        f"Priority: {classification.get('priority') or ticket.get('priority') or 'Pending'}"
+        f"   ·   Category: {classification.get('category') or ticket.get('category') or 'Awaiting analysis'}"
     )
     st.divider()
     st.subheader("Description")
@@ -381,7 +345,6 @@ def assistant_panel(ticket: dict) -> bool:
 
 
 initialize()
-new_ticket_form()
 header_left, header_right = st.columns([8, 1])
 with header_left:
     st.markdown("## ▣ Ticket Desk")
@@ -410,4 +373,4 @@ if ticket:
         st.rerun()
 else:
     with detail_col:
-        st.info("Select a ticket or submit one from the sidebar.")
+        st.info("Select a ticket from the queue.")

@@ -42,7 +42,7 @@ Complete this section as implementation progresses.
 | Item | Status |
 | --- | --- |
 | Problem and target user | IT ticket recommendation for support analysts |
-| Implemented user stories and acceptance examples | Streamlit contract-fixture frontend: ticket submission, analysis display, cited source inspection, local reply draft, action and outcome UI; backend integration pending |
+| Implemented user stories and acceptance examples | Streamlit contract-fixture frontend: 10 CSV demo tickets, analysis handoff, local reply draft, action and outcome UI; backend integration pending |
 | Approach and trade-offs | Fixed hybrid RAG pipeline with evidence gate and output validation |
 | Prerequisites, dependency installation, and run commands | See [frontend setup](frontend/README.md) for the Streamlit command |
 | Required environment variables | Optional `TICKET_API_BASE_URL` for live FastAPI; unset for contract-fixture demo |

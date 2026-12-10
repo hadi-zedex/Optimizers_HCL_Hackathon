@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import uuid
@@ -12,6 +13,7 @@ from urllib.request import Request, urlopen
 
 
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "docs" / "openapi.json"
+DEMO_CSV_PATH = Path(__file__).resolve().parents[1] / "data" / "it_ticket_dataset_v1" / "demo_tickets.csv"
 API_BASE_URL = os.getenv("TICKET_API_BASE_URL", "").rstrip("/")
 DEMO_MODE = not API_BASE_URL
 
@@ -93,52 +95,35 @@ def resolve_ticket(ticket_id: str, payload: dict, key: str) -> dict:
     return request("POST", f"/tickets/{quote(ticket_id, safe='')}/resolution", payload, key)
 
 
-DEMO_ROWS = [
-    ("Printer stuck offline", "Printing", "The Finance printer shows Offline on my laptop. My teammates can still print to it. My print jobs stay in the queue."),
-    ("Outlook won't sync", "Email", "New mail appears in webmail. Desktop Outlook shows Working Offline."),
-    ("Monitor flickers", "Display", "My external monitor flickers when I connect it to the dock."),
-    ("Shared drive missing", "Storage", "The team drive disappeared from File Explorer after sign-in."),
-    ("Teams audio cuts out", "Meetings", "People hear gaps in my audio during team calls."),
-    ("Laptop battery drains", "Hardware", "The battery runs down within an hour after a full charge."),
-    ("Excel file won't open", "Office apps", "Excel opens normally but closes when I open the expense workbook."),
-    ("Dock display not detected", "Display", "The dock charges the laptop, but the external screen stays blank."),
-    ("Wi-Fi keeps disconnecting", "Network", "My laptop drops the office Wi-Fi connection every few minutes."),
-    ("Webcam unavailable", "Hardware", "The meeting app cannot find the built-in camera."),
-    ("Calendar invites missing", "Email", "Two meeting invitations are missing from my desktop calendar."),
-    ("Headset microphone is quiet", "Audio", "Colleagues can barely hear my USB headset microphone."),
-    ("Scanner saves blank pages", "Printing", "The reception scanner creates blank PDFs."),
-    ("Project folder is read-only", "Storage", "I can view the project files but cannot save my edits."),
-    ("Laptop clock is incorrect", "System", "My laptop displays the wrong time after restarting."),
-    ("Presentation font changed", "Office apps", "The slides show different fonts on the conference PC."),
-    ("Bluetooth mouse disconnects", "Hardware", "The mouse stops responding after the laptop wakes up."),
-    ("Mailbox search is slow", "Email", "Searching older messages takes several minutes."),
-    ("Second screen is mirrored", "Display", "Both screens show the same content during presentations."),
-    ("Meeting room speaker is silent", "Audio", "The room speaker is selected but plays no audio."),
-]
-
-
 def demo_tickets() -> list[dict]:
+    with DEMO_CSV_PATH.open(newline="", encoding="utf-8-sig") as handle:
+        rows = list(csv.DictReader(handle))
     return [
         {
-            "ticket_id": f"IT-{1042 - i}",
-            "run_id": f"run-demo-{1042 - i}",
-            "title": title,
-            "description": description,
-            "category": category,
-            "status": "open",
-            "impact": "medium",
-            "urgency": "medium",
+            "ticket_id": row["ticket_id"],
+            "run_id": f"run-demo-{row['ticket_id']}",
+            "title": row["title"],
+            "description": row["description"],
+            "category": row["category"],
+            "status": row["status"],
+            "priority": row["priority"],
+            "impact": row["impact"],
+            "urgency": row["urgency"],
         }
-        for i, (title, category, description) in enumerate(DEMO_ROWS)
+        for row in rows[:10]
     ]
 
 
 def demo_run(ticket_id: str) -> dict:
-    name = "recommendation" if ticket_id == "IT-1042" else "escalation"
-    result = fixture(name)
+    ticket = next((row for row in demo_tickets() if row["ticket_id"] == ticket_id), None)
+    if ticket is None:
+        raise ValueError(f"Unknown demo ticket: {ticket_id}")
+    result = fixture("escalation")
     result["ticket_id"] = ticket_id
-    result["run_id"] = f"run-demo-{ticket_id[3:]}"
-    if name == "escalation":
-        result["handoff"]["summary"] = "No reviewed demo procedure covers this ticket. Send it to the service desk for investigation."
-        result["candidates"] = []
+    result["run_id"] = ticket["run_id"]
+    result["classification"]["category"] = ticket["category"] or "Unclassified"
+    result["classification"]["priority"] = ticket["priority"]
+    result["handoff"]["summary"] = "No reviewed demo procedure covers this ticket. Send it to the service desk for investigation."
+    result["handoff"]["considered_source_ids"] = []
+    result["candidates"] = []
     return result
