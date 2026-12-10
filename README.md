@@ -14,7 +14,7 @@ Abdul Hadi owns the repository and coordinates reviews and merges.
 
 ## Current status
 
-The project is an IT Ticket Analysis and Resolution Assistant. The design, synthetic datasets, evaluation criteria, and implementation plan are present. The React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run Ticket Desk](frontend/README.md). Backend integration and shared deployment are pending.
+The project is an IT Ticket Analysis and Resolution Assistant. The design, synthetic datasets, evaluation criteria, and implementation plan are present. The React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run React Ticket Desk](frontend/README.md). A Streamlit version owned by Thanha Fathima is available in [frontend_streamlit](frontend_streamlit/README.md). Backend integration and shared deployment are pending.
 
 Use FastAPI and Streamlit with LangChain, Chroma, and PostgreSQL. Embeddings use BAAI/bge-small-en-v1.5 on backend CPU. Generation uses Groq free-plan openai/gpt-oss-120b. Streamlit Community Cloud and Neon Free are selected. Render Free is provisional pending a memory and restart test. PostgreSQL retains source records, embeddings, and index versions to restore Chroma after restart. All services must stay within free allowances.
 
