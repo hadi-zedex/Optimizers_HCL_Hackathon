@@ -1,6 +1,19 @@
 # Demo evaluation
 
-## Measured on the held-out synthetic dataset
+## Queue-only panel build
+
+The panel queue now uses the ten supplied CSV tickets without extra seed cases.
+The current evidence gate also checks specific documented symptoms and can find
+matching evidence missed by the initial ranking. Source version and environment
+still have to match, and conflicting procedures still hand off.
+
+Re-running the lightweight frozen holdout after the change allowed 67 of
+124 expected nonrestricted recommendations before generation. Gate
+outcomes across all 200 cases: recommend 67, NO_EVIDENCE 133.
+The dense results below are the earlier comparison, before this change.
+Manual MTTR and independent usefulness ratings still require analyst trials.
+
+## Earlier lightweight baseline
 
 The local offline run used dataset 1.0.0, the unchanged historical index, and TF-IDF plus BM25. It evaluated 200 held-out tickets. It did not call Groq or use human timings.
 

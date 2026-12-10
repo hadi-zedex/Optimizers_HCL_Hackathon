@@ -243,16 +243,39 @@ def instruction(source):
     if source["source_type"] == "reviewed_ticket":
         return procedure.splitlines()[0] if procedure else ""
     match = re.search(r"\bAction:\s*(.+?)(?:\.\s*Verification|$)", procedure, re.I | re.S)
-    return match.group(1).strip() if match else ""
+    if match:
+        return match.group(1).strip()
+    # These resolved notes mark the action separately from the verification.
+    match = re.match(r"(?:done:\s*([^;]+);\s*checked:|Desk:\s*([^\n]+)\nRequester:)", procedure, re.I)
+    if match:
+        return next(group.strip() for group in match.groups() if group)
+    return ""
+
+
+def observations(text):
+    """Recognize specific symptom and context combinations from reviewed source notes."""
+    text = text.casefold()
+    result = codes(text)
+    if re.search(r"(?:old|previous) (?:office|corporate) (?:profile|link|connection)", text):
+        result.add("old-vpn-profile")
+    if (re.search(r"(?:new handset|previous phone was replaced|new phone|replacement.device)", text)
+            and re.search(r"sign.in|approval", text)
+            and re.search(r"not receiving|isn't receiving|nothing arrives|doesn't come through", text)):
+        result.add("replacement-phone-no-approval")
+    return result
+
+
+def source_observations(source):
+    return observations(" ".join([source.get("title", ""), source["description"] or "", *source["prerequisites"]]))
 
 
 def gate(ticket, ranked_sources):
     """Require matching diagnostic codes and explicit compatible context for demo recommendations."""
-    diagnostic = codes(ticket_text(ticket))
+    diagnostic = observations(ticket_text(ticket))
     matches = []
     ambiguous = bool(len(diagnostic) > 1)
     for source in ranked_sources:
-        source_codes = codes(" ".join([source["description"] or "", *source["prerequisites"]]))
+        source_codes = source_observations(source)
         if not diagnostic & source_codes or not instruction(source):
             continue
         context = ((ticket["application"], [source["application"]]),

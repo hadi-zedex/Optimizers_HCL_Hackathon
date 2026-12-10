@@ -5,13 +5,13 @@ import logging
 import httpx
 
 from .contract import now, uid
-from .knowledge import gate, instruction
+from .knowledge import gate, instruction, observations, source_observations, ticket_text
 
 MODEL = "openai/gpt-oss-120b"
 PROMPT_VERSION = "verbatim-action-v1"
 MESSAGES = {
     "NO_EVIDENCE": "No directly applicable source procedure was found.",
-    "AMBIGUOUS": "Confirm the diagnostic code and affected application, version, or environment.",
+    "AMBIGUOUS": "Confirm the diagnostic signal and affected application, version, or environment.",
     "CONFLICT": "Retrieved sources support different actions. Confirm which cause applies.",
     "GENERATION_UNAVAILABLE": "Recommendation generation is unavailable. Review the retrieved evidence.",
     "VALIDATION_FAIL": "The provider output could not be verified against the evidence.",
@@ -112,12 +112,12 @@ def recommendation(ticket, generator, applicable):
     return dict(
         status="recommended", summary=f"Review the applicable procedure for {ticket['application']}.",
         evidence_strength="medium",
-        evidence_strength_reason="The diagnostic code, application, version, and environment match. Verify local prerequisites.",
+        evidence_strength_reason="The diagnostic signal, application, version, and environment match. Verify local prerequisites.",
         suggestions=[dict(
             suggestion_id=uid("suggestion"), title="Apply the cited procedure",
             summary="The cited source contains an action for this diagnostic.",
             prerequisites=source["prerequisites"],
-            applicability_reason="The diagnostic code and affected application context match.",
+            applicability_reason="The diagnostic signal and affected application context match.",
             steps=[dict(step_id=uid("step"), instruction=excerpt, citations=[
                 dict(source_id=source["source_id"], excerpt=excerpt,
                      support_reason="The source procedure contains this exact action."),
@@ -132,6 +132,16 @@ def plan(ticket, knowledge, index):
     trace = index.search(ticket)
     ranked = [index.sources[row["source_id"]] for row in trace]
     reason, applicable = gate(ticket, ranked)
+    diagnostics = observations(ticket_text(ticket))
+    if reason == "NO_EVIDENCE" and diagnostics:
+        seen = {source["source_id"] for source in ranked}
+        extra = [source for source in index.sources.values()
+                 if source["source_id"] not in seen and diagnostics & source_observations(source)]
+        reason, applicable = gate(ticket, ranked + extra)
+        for source in applicable:
+            if source["source_id"] not in seen:
+                trace.append(dict(source_id=source["source_id"], source_version=source["source_version"],
+                                  vector_rank=None, keyword_rank=None, fused_rank=len(trace) + 1, selected=False))
     selected = applicable or ranked[:3]
     selected_ids = {source["source_id"] for source in selected}
     for row in trace:

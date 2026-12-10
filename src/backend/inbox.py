@@ -16,22 +16,4 @@ def dataset_intake(row):
 
 @lru_cache(maxsize=1)
 def demo_inbox():
-    finance = {
-        "title": "Finance App sign-in loop",
-        "description": "Login loops after entering my password. The screen showed FIN-SESSION-12.",
-        "application": "Finance App", "app_version": "5.2", "environment": "Production",
-        "exact_error": "FIN-SESSION-12", "impact": "high", "urgency": "medium",
-    }
-    inbox = {
-        "demo-finance": finance,
-        "demo-version": {
-            **finance, "title": "Finance App sign-in loop on a different version", "app_version": "0.1",
-        },
-        "demo-monitor": {
-            "title": "Broken monitor stand", "description": "The monitor tilts left after a bracket snapped.",
-        },
-    }
-    inbox.update({
-        row["ticket_id"]: dataset_intake(row) for row in csv_rows(DATA / "demo_tickets.csv")
-    })
-    return inbox
+    return {row["ticket_id"]: dataset_intake(row) for row in csv_rows(DATA / "demo_tickets.csv")}

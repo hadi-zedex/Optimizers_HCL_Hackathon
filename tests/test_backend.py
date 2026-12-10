@@ -238,20 +238,20 @@ def test_restart_recovers_reserved_job_without_calling_provider(db_url):
 def test_shared_queue_previews_without_analysis_and_reuses_run(client):
     queue = unpack(client.get(url("/queue"), params={"q": "Finance App", "status": "awaiting_analysis"}),
                    200, "QueuePage")
-    assert any(item["queue_id"] == "demo-finance" and item["ticket_id"] is None for item in queue["items"])
+    assert any(item["queue_id"] == "TCK-002601" and item["ticket_id"] is None for item in queue["items"])
     assert unpack(client.get(url("/metrics")), 200, "Metrics")["tickets_received"] == 0
 
-    path = "/queue/demo-finance/analysis"
+    path = "/queue/TCK-002601/analysis"
     with ThreadPoolExecutor(max_workers=2) as pool:
         submissions = list(pool.map(lambda _: unpack(post(client, path, {}), 202, "AcceptedTicket"), range(2)))
     assert submissions[0] == submissions[1]
     accepted = submissions[0]
     run = result(client, accepted, "RecommendedRun")
-    assert run["classification"]["priority"] == "P2"
+    assert run["classification"]["priority"] == "P4"
     assert unpack(client.get(url("/metrics")), 200, "Metrics")["tickets_received"] == 1
     open_queue = unpack(client.get(url("/queue"), params={"status": "open"}), 200, "QueuePage")
     assert [(item["queue_id"], item["ticket_id"]) for item in open_queue["items"]] == [
-        ("demo-finance", accepted["ticket_id"]),
+        ("TCK-002601", accepted["ticket_id"]),
     ]
     closed = unpack(post(client, f"/tickets/{accepted['ticket_id']}/resolution",
                         {"actor_label": "Analyst", "decision": "resolved"}), 200, "Ticket")

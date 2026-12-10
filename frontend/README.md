@@ -33,13 +33,13 @@ The **Metrics & evaluation** view shows confirmed MTTR and the held-out results.
 
 Start FastAPI using the [backend setup](../docs/backend.md), then set
 `TICKET_API_BASE_URL=http://127.0.0.1:8000/api/v1` in the Streamlit terminal.
-The Streamlit page should say it is connected to that API. Pick a row from the inbox and click **Analyze ticket**. Manual intake is available under **New ticket** in the sidebar.
+The Streamlit page should say it is connected to that API. Pick a row from the inbox and click **Analyze ticket**. The inbox is preloaded from the ten supplied CSV tickets. Select an existing ticket to begin.
 
 | Ticket | Expected result |
 | --- | --- |
-| Finance App sign-in loop. Enter Finance App, version 5.2, Production, and FIN-SESSION-12. Set high impact and medium urgency. | P2 classification and a cited sign-in procedure. Open the source, record a simulated attempted action, and confirm resolution. |
-| Same Finance App ticket with version 0.1. | No applicable evidence. Review the handoff. |
-| Broken monitor stand. The monitor tilts left after a bracket snapped. | `NO_EVIDENCE` and a handoff for an analyst to follow up. |
+| `TCK-002601`, Finance App sign-in loop | Select the existing ticket. Show its classification, cited procedure, and confirmed analyst outcome. |
+| `TCK-002603`, Mail Client closes on launch | Show the action supported by the matching diagnostic and version. |
+| `TCK-002607`, VPN reconnect loop | Show the evidence-gap handoff without a proposed fix. |
 
 The Streamlit integration check verified that selecting an incoming ticket creates no run until **Analyze ticket**. It also verified the metrics view after resolution. Streamlit's UI test harness submitted all three scenarios to the running FastAPI backend, verified the live Groq recommendation and its source excerpt, and confirmed that the attempted action and resolution appeared in the audit record. The rehearsal used SQLite and TF-IDF plus BM25.
 

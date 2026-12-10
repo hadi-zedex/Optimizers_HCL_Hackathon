@@ -28,7 +28,6 @@ from ticket_api import (
     new_key,
     record_action,
     resolve_ticket,
-    submit_ticket,
 )
 
 
@@ -146,57 +145,6 @@ def show_api_error(exc: ApiError) -> None:
     st.error(str(exc))
     for field in exc.fields:
         st.caption(f"{field.get('field', 'Input')}: {field.get('message', 'Check this value.')}")
-
-
-def new_ticket_form() -> None:
-    with st.sidebar, st.expander("New ticket", expanded=DEMO_MODE):
-        st.caption("Submit a ticket to start one analysis run.")
-        with st.form("new_ticket", clear_on_submit=False):
-            title = st.text_input("Title", max_chars=200)
-            description = st.text_area("Description", max_chars=12000)
-            application = st.text_input("Application", max_chars=100)
-            version = st.text_input("Application version", max_chars=50)
-            environment = st.text_input("Environment", max_chars=100)
-            exact_error = st.text_input("Error code or message", max_chars=1000)
-            impact = st.selectbox("Impact", ["Unknown", "low", "medium", "high"])
-            urgency = st.selectbox("Urgency", ["Unknown", "low", "medium", "high"])
-            submitted = st.form_submit_button("Submit ticket", type="primary")
-        if not submitted:
-            return
-        if not title.strip() or not description.strip():
-            st.error("Enter a title and description.")
-            return
-        payload = {"title": title.strip(), "description": description.strip()}
-        for field, value in (
-            ("application", application),
-            ("app_version", version),
-            ("environment", environment),
-            ("exact_error", exact_error),
-        ):
-            if value.strip():
-                payload[field] = value.strip()
-        if impact != "Unknown":
-            payload["impact"] = impact
-        if urgency != "Unknown":
-            payload["urgency"] = urgency
-        if DEMO_MODE:
-            ticket_id = f"IT-{1042 - len(st.session_state.tickets)}"
-            ticket = {**payload, "ticket_id": ticket_id, "run_id": f"run-demo-{ticket_id[3:]}", "status": "open"}
-        else:
-            key = retry_key("submit-ticket", payload)
-            try:
-                accepted = submit_ticket(payload, key)
-                ticket = get_ticket(accepted["ticket_id"])
-                clear_retry_key()
-            except ApiError as exc:
-                show_api_error(exc)
-                return
-        st.session_state.tickets.insert(0, ticket)
-        st.session_state.selected_id = ticket["ticket_id"]
-        st.session_state.incoming_ticket = None
-        if not DEMO_MODE:
-            st.query_params["ticket_id"] = ticket["ticket_id"]
-        st.rerun()
 
 
 def queue_panel() -> None:
@@ -487,6 +435,10 @@ def assistant_panel(ticket: dict) -> bool:
         st.caption("Ask for a solution when you are ready. Opening a ticket makes no AI call.")
         return False
     status = run["status"]
+    if status in ("recommended", "escalated"):
+        candidate_count = len(run.get("candidates", []))
+        decision = "Applicable cited evidence" if status == "recommended" else "Analyst handoff"
+        st.caption(f"Evaluation checklist: classified | {candidate_count} ranked sources shown | {decision}")
     if status in ("queued", "running"):
         st.info(f"Analysis {status}. Checking again in two seconds…")
         return True
@@ -571,8 +523,6 @@ if view == "Metrics & evaluation":
     metrics_panel()
     st.stop()
 
-if not DEMO_MODE:
-    new_ticket_form()
 queue_col, detail_col, assistant_col = st.columns([24, 45, 31], gap="medium")
 with queue_col:
     queue_panel()
