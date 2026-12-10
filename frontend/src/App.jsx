@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   Copy,
@@ -290,7 +290,11 @@ export default function App() {
       const message = question
         ? await api.followUp(key, question, requestId)
         : await api.analyze(ticket);
-      change(key, (s) => ({ messages: [...s.messages, message], busy: false }));
+      change(key, (s) => ({
+        messages: [...s.messages, message],
+        busy: false,
+        ticket: message.run ? { ...s.ticket, run_id: message.run.run_id } : s.ticket,
+      }));
       if (message.run?.status === "escalated") loadDetail(key);
     } catch (e) {
       change(key, {

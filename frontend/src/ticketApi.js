@@ -1,4 +1,4 @@
-﻿import { tickets, procedures } from "./demo";
+import { tickets, procedures } from "./demo";
 
 const base = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "/api/v1" : "")).replace(/\/+$/, "");
 export const demo = !base;
@@ -59,10 +59,10 @@ function post(path, payload, key) {
 export async function listTickets() {
   if (demo) return [...enteredTickets(), ...tickets];
   if (extensions) return (await request("/tickets?limit=20")).items;
+  const items = (await request("/tickets?limit=50")).items || [];
   const id = new URLSearchParams(location.search).get("ticket");
-  const saved = savedLiveTickets();
-  if (!id) return saved;
-  return [{ id, title: id }, ...saved.filter((row) => row.id !== id)];
+  if (!id || items.some((row) => row.id === id)) return items;
+  return [{ id, title: id }, ...items];
 }
 
 export async function getTicket(id) {
@@ -83,10 +83,16 @@ export async function analyze(ticket) {
           text: "No reviewed demo procedure covers this ticket. Send the description to the service desk for investigation.",
         };
   }
-  const runPath = "/runs/" + encodeURIComponent(ticket.run_id);
+  let runId = ticket.run_id;
+  if (!runId) {
+    const started = await post(pathFor(ticket.id) + "/analyze", {}, crypto.randomUUID());
+    runId = started.run_id;
+    ticket.run_id = runId;
+  }
+  const runPath = "/runs/" + encodeURIComponent(runId);
   for (let attempt = 0; attempt < 60; attempt++) {
     const run = await request(runPath);
-    if (run.ticket_id !== ticket.id || run.run_id !== ticket.run_id)
+    if (run.ticket_id !== ticket.id || run.run_id !== runId)
       throw new Error("The analysis ID did not match.");
     if (run.status === "recommended") return { kind: "recommendation", run };
     if (run.status === "escalated")

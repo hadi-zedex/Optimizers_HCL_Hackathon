@@ -1,11 +1,12 @@
 """Durable analysis queue and reviewed-source publication."""
 import logging
+import os
 from threading import Event, Thread
 from time import time
 
 from .analysis import InvalidOutput, PROMPT_VERSION, Unavailable, handoff, plan, recommendation
 from .contract import now, uid
-from .workflow import add_handoff, current_snapshot, event, reviewed_source, save, sources_at
+from .workflow import add_handoff, current_snapshot, event, reviewed_source, save, seedDemoTickets, sources_at
 
 LOG = logging.getLogger(__name__)
 
@@ -28,6 +29,9 @@ class Worker:
                 if not initialized:
                     self.store.initialize()
                     self.knowledge.initialize()
+                    if os.getenv("SEED_DEMO_TICKETS") == "1":
+                        with self.store.transaction(write=True) as db:
+                            seedDemoTickets(db)
                     initialized = True
                 self.sync_index()
                 self.ready.set()

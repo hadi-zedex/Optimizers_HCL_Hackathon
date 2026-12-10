@@ -4,6 +4,10 @@ test("analyst resolves a cited finance case and hands off an unsupported case", 
   expect((await request.get("/readyz")).ok()).toBeTruthy();
   await page.goto("/");
   await expect(page.getByText("Live workspace")).toBeVisible();
+  await expect(page.locator(".queue .ticket-row")).toHaveCount(10);
+  await page.locator(".queue .ticket-row", { hasText: "TCK-002601" }).click();
+  await page.getByRole("button", { name: "Suggest a solution" }).click();
+  await expect(page.getByRole("heading", { name: "Suggested reply" })).toBeVisible();
 
   async function intake(title, description, finance = false) {
     await page.getByRole("button", { name: "New ticket" }).click();

@@ -246,6 +246,30 @@ def instruction(source):
     return match.group(1).strip() if match else ""
 
 
+def demo_tickets(limit=10):
+    items = []
+    for row in csv_rows(DATA / "demo_tickets.csv")[:limit]:
+        name = (row.get("reporter_name") or "").strip() or None
+        def opt(key):
+            val = (row.get(key) or "").strip()
+            return mask(val, name) if val else None
+        items.append(dict(
+            ticket_id=row["ticket_id"].strip(),
+            title=mask(row["title"].strip(), name),
+            description=mask(row["description"].strip(), name),
+            application=opt("application"),
+            app_version=opt("app_version"),
+            environment=opt("environment"),
+            exact_error=None,
+            impact=(row.get("impact") or "").strip().lower() or None,
+            urgency=(row.get("urgency") or "").strip().lower() or None,
+            service=opt("service"),
+            actions_tried=[opt("actions_tried")] if opt("actions_tried") else [],
+            created_at=row.get("created_at", "").strip() or None,
+        ))
+    return items
+
+
 def gate(ticket, ranked_sources):
     """Require matching diagnostic codes and explicit compatible context for demo recommendations."""
     diagnostic = codes(ticket_text(ticket))

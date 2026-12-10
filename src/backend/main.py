@@ -124,6 +124,28 @@ def create_app(database_url=None, *, generator=None, retrieval_mode=None, freeze
         for method, operation in methods.items():
             application.add_api_route(route, endpoint(method.upper(), operation), methods=[method.upper()],
                                       name=operation["operationId"], include_in_schema=False)
+
+    async def list_tickets_route(request: Request):
+        limit = request.query_params.get("limit", "50")
+        offset = request.query_params.get("offset", "0")
+        try:
+            query = {"limit": max(1, min(100, int(limit))), "offset": max(0, int(offset))}
+        except ValueError:
+            raise invalid("limit", "Enter an integer.") from None
+        result = await run_in_threadpool(perform, "listTickets", "GET", request.url.path, {}, query, {}, None)
+        return JSONResponse(result, status_code=200)
+
+    async def analyze_ticket_route(request: Request):
+        ticket_id = request.path_params["ticket_id"].strip()
+        key = request.headers.get("Idempotency-Key")
+        result = await run_in_threadpool(
+            perform, "analyzeTicket", "POST", request.url.path, {"ticket_id": ticket_id}, {}, {}, key
+        )
+        return JSONResponse(result, status_code=202, headers={"Location": result["run_url"]})
+
+    application.add_api_route("/api/v1/tickets", list_tickets_route, methods=["GET"], include_in_schema=False)
+    application.add_api_route("/api/v1/tickets/{ticket_id}/analyze", analyze_ticket_route, methods=["POST"],
+                              include_in_schema=False)
     return application
 
 

@@ -19,6 +19,7 @@ except ImportError:
     _default_retrieval = "tfidf"
 os.environ.setdefault("RETRIEVAL_MODE", _default_retrieval)
 os.environ.setdefault("GENERATION_MODE", "groq" if os.getenv("GROQ_API_KEY") else "verbatim")
+os.environ.setdefault("SEED_DEMO_TICKETS", "1")
 
 from .backend.main import app
 

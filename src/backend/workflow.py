@@ -4,7 +4,7 @@ from statistics import mean
 
 from .analysis import handoff
 from .contract import APIError, SCHEMAS, in_range, invalid, now, timestamp, uid
-from .knowledge import mask, source_text, tokens
+from .knowledge import demo_tickets, mask, source_text, tokens
 
 TERMINAL = {"recommended", "escalated", "failed"}
 
@@ -39,7 +39,7 @@ def by_review(db, review_id):
 
 
 def terminal(case):
-    if case["run"]["status"] not in TERMINAL:
+    if case["run"].get("status") not in TERMINAL:
         raise conflict("Wait for analysis to finish.")
 
 
@@ -295,6 +295,50 @@ def exportRunAudit(db, path, query, body):
     event(case, "exported", body["operator_label"], export_id)
     save(db, case)
     return dict(export_id=export_id, exported_at=exported_at, **body, audit=fields(case, "RunAudit"))
+
+
+def seedDemoTickets(db):
+    received = now()
+    for row in demo_tickets():
+        ticket_id = row["ticket_id"]
+        if db.get("ticket", ticket_id) is not None:
+            continue
+        ticket = dict(
+            **{key: value for key, value in row.items() if key != "created_at"},
+            run_id=None, status="open", received_at=received,
+            created_at=row["created_at"] or received, resolved_at=None, reopened_at=[],
+            latest_handoff=None, confirmed_duplicate_source_id=None,
+        )
+        case = dict(ticket=ticket, run={}, events=[], actions=[], feedback=[], reviews=[],
+                    configuration=None, retrieval_trace=[])
+        event(case, "ticket_received")
+        save(db, case)
+
+
+def listTickets(db, path, query, body):
+    cases = db.all("ticket")
+    cases.sort(key=lambda c: (not c["ticket"]["ticket_id"].startswith("TCK-"), c["ticket"]["received_at"]), reverse=True)
+    items = [
+        dict(id=c["ticket"]["ticket_id"], title=c["ticket"]["title"], status=c["ticket"]["status"])
+        for c in cases
+    ]
+    return page(items, query)
+
+
+def analyzeTicket(db, path, query, body):
+    case = lookup(db, "ticket", path["ticket_id"])
+    ticket = case["ticket"]
+    if ticket.get("run_id"):
+        run_id = ticket["run_id"]
+        return dict(ticket_id=ticket["ticket_id"], run_id=run_id, run_url=f"/api/v1/runs/{run_id}")
+    received = now()
+    run_id = uid("run")
+    ticket["run_id"] = run_id
+    case["run"] = dict(run_id=run_id, ticket_id=ticket["ticket_id"], received_at=received, status="queued")
+    save(db, case)
+    db.put("run", run_id, ticket["ticket_id"])
+    db.put("job", ticket["ticket_id"], {"id": ticket["ticket_id"], "received_at": received, "claim": None, "lease": 0})
+    return dict(ticket_id=ticket["ticket_id"], run_id=run_id, run_url=f"/api/v1/runs/{run_id}")
 
 
 def getMetrics(db, path, query, body):
