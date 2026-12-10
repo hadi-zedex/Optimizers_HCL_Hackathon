@@ -1,5 +1,7 @@
 # Ticket Desk
 
+For the working React and FastAPI demo, build the frontend and serve both components from the same address using the [integrated demo guide](../docs/react-demo.md). The development server below also supports standalone UI testing.
+
 Thanha Fathima owns this React/Vite workspace. From this directory, run the following commands with Node.js 22.12 or later.
 
 ```powershell

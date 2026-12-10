@@ -14,9 +14,11 @@ Abdul Hadi owns the repository and coordinates reviews and merges.
 
 ## Current status
 
+**Run the integrated React demo** on the `demo/react` branch. FastAPI serves Thanha's built Ticket Desk and the backend API at one address. The guide includes installation, a sample ticket, a handoff case, and the live browser check. [React demo guide](docs/react-demo.md)
+
 The project is an IT Ticket Analysis and Resolution Assistant. The FastAPI backend implements the v1 ticket workflow, and the React/Vite Ticket Desk includes a standalone demo and API adapter. Shared deployment and final evaluation are pending. [Backend setup](docs/backend.md) · [Frontend setup](frontend/README.md)
 
-Use FastAPI and Streamlit with LangChain, Chroma, and PostgreSQL. Embeddings use BAAI/bge-small-en-v1.5 on backend CPU. Generation uses Groq free-plan openai/gpt-oss-120b. Streamlit Community Cloud and Neon Free are selected. Render Free is provisional pending a memory and restart test. PostgreSQL retains source records, embeddings, and index versions to restore Chroma after restart. All services must stay within free allowances.
+This branch uses FastAPI and React with LangChain, Chroma and BAAI/bge-small-en-v1.5 embeddings on CPU. Generation uses Groq openai/gpt-oss-120b when a server-side key is supplied. SQLite persists local demo data. A PostgreSQL connection can be configured for a shared instance.
 
 Use one document per source with token-length checks and section splitting when needed. Mask structured reporter names, email addresses, and phone numbers before analysis and indexing, preserving technical context and citation consistency. Authentication, access selectors, and permission-based source filtering are future scope. The demo uses shared access to synthetic sources, with T5 and the brief's access-restriction requirement recorded as deferred.
 

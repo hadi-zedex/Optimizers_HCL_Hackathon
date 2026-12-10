@@ -1,6 +1,6 @@
 ﻿import { tickets, procedures } from "./demo";
 
-const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const base = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "/api/v1" : "")).replace(/\/+$/, "");
 export const demo = !base;
 export const extensions =
   !demo && import.meta.env.VITE_DESK_EXTENSIONS === "true";
@@ -109,6 +109,20 @@ export const getSource = (id, version) =>
       "?" +
       new URLSearchParams({ index_version: version }),
   );
+
+export const auditUrl = (id) => base + "/runs/" + encodeURIComponent(id) + "/audit";
+
+// Keep the request key across a lost response, including after a page refresh.
+export async function recordOutcome(path, body) {
+  const storageKey = "ticket-desk.outcome." + base + path;
+  const payload = JSON.stringify(body);
+  const pending = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  const key = pending?.payload === payload ? pending.key : crypto.randomUUID();
+  sessionStorage.setItem(storageKey, JSON.stringify({ payload, key }));
+  const receipt = await post(path, body, key);
+  sessionStorage.removeItem(storageKey);
+  return receipt;
+}
 
 export async function followUp(id, question, key) {
   if (demo) {
