@@ -14,7 +14,7 @@ Abdul Hadi owns the repository and coordinates reviews and merges.
 
 ## Current status
 
-The project is an IT Ticket Analysis and Resolution Assistant. The design, synthetic datasets, evaluation criteria, and implementation plan are present. The React/Vite Ticket Desk frontend includes a standalone demo and a v1 API adapter. [Run Ticket Desk](frontend/README.md). Backend integration and shared deployment are pending.
+The project is an IT Ticket Analysis and Resolution Assistant. The design, synthetic datasets, evaluation criteria, and implementation plan are present. `frontend/` contains Vishnu's Streamlit analyst interface and Thanha's React/Vite Ticket Desk demo. Both use the v1 API contract. [Run either frontend](frontend/README.md). Backend integration and shared deployment are pending.
 
 Use FastAPI and Streamlit with LangChain, Chroma, and PostgreSQL. Embeddings use BAAI/bge-small-en-v1.5 on backend CPU. Generation uses Groq free-plan openai/gpt-oss-120b. Streamlit Community Cloud and Neon Free are selected. Render Free is provisional pending a memory and restart test. PostgreSQL retains source records, embeddings, and index versions to restore Chroma after restart. All services must stay within free allowances.
 
@@ -42,13 +42,13 @@ Complete this section as implementation progresses.
 | Item | Status |
 | --- | --- |
 | Problem and target user | IT ticket recommendation for support analysts |
-| Implemented user stories and acceptance examples | Planned in the implementation stages, code pending |
+| Implemented user stories and acceptance examples | Streamlit analyst flow with the 10 CSV demo tickets and React/Vite Ticket Desk demo; backend integration pending |
 | Approach and trade-offs | Fixed hybrid RAG pipeline with evidence gate and output validation |
-| Prerequisites, dependency installation, and run commands | Stack selected, runnable setup pending implementation |
-| Required environment variables | Pending integrations |
+| Prerequisites, dependency installation, and run commands | See [frontend setup](frontend/README.md) for Streamlit and React commands |
+| Required environment variables | Optional `TICKET_API_BASE_URL` for Streamlit and `VITE_API_BASE_URL` for React live FastAPI modes |
 | Shared deployed demo URL | Pending deployment |
 | Verification steps and actual results | Pending implementation |
-| Individual contributions and PRs | Record as tasks land |
+| Individual contributions and PRs | Vishnu: Streamlit frontend; Thanha: React/Vite frontend. Record remaining tasks as they land. |
 | Known limitations | Authentication and access filtering deferred, free hosting feasibility pending |
 
 The final demo must work at a shared URL accessible to every team member. Verify the complete hosted flow with representative input before the review.
