@@ -10,6 +10,7 @@ import psycopg
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
@@ -44,6 +45,22 @@ def create_app(database_url=None, *, generator=None, retrieval_mode=None, freeze
 
     application = FastAPI(title=SPEC["info"]["title"], lifespan=lifespan)
     application.openapi = lambda: SPEC
+    origins = [
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+        ).split(",")
+        if origin.strip()
+    ]
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Location", "Retry-After"],
+    )
 
     @application.exception_handler(APIError)
     async def api_error(request, error):

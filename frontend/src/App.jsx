@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import * as api from "./ticketApi";
+import AnalystOutcome from "./AnalystOutcome";
 
 function Source({ citation, run }) {
   const [detail, setDetail] = useState(null);
@@ -136,6 +137,13 @@ function Message({ message, copy }) {
 }
 
 const blank = { draft: "", question: "", messages: [], feedback: "" };
+const diagnosticFields = [
+  ["application", "Application", 100],
+  ["app_version", "Application version", 50],
+  ["environment", "Environment", 100],
+  ["exact_error", "Exact error", 1000],
+];
+
 function NewTicket({ onCreated, onClose }) {
   const [form, setForm] = useState(() => JSON.parse(sessionStorage.getItem("ticket-desk.intake") || "null") || {title:"", description:"", impact:"", urgency:""});
   const [busy, setBusy] = useState(false);
@@ -151,6 +159,10 @@ function NewTicket({ onCreated, onClose }) {
     setBusy(true); setError("");
     try {
       const payload = {title:form.title.trim(), description:form.description.trim(), impact:form.impact || null, urgency:form.urgency || null};
+      for (const [name] of diagnosticFields) {
+        const value = form[name]?.trim();
+        if (value) payload[name] = value;
+      }
       const saved = JSON.parse(sessionStorage.getItem("ticket-desk.pending-intake") || "null");
       const key = saved?.body === JSON.stringify(payload) ? saved.key : crypto.randomUUID();
       sessionStorage.setItem("ticket-desk.pending-intake", JSON.stringify({body:JSON.stringify(payload),key}));
@@ -168,6 +180,16 @@ function NewTicket({ onCreated, onClose }) {
         <input autoFocus id="ticket-title" maxLength={200} required value={form.title} onChange={e=>edit("title",e.target.value)}/>
         <label htmlFor="ticket-description">Description</label>
         <textarea id="ticket-description" maxLength={12000} required value={form.description} onChange={e=>edit("description",e.target.value)}/>
+        <details>
+          <summary>Diagnostic context (optional)</summary>
+          {diagnosticFields.map(([name, label, maxLength]) => (
+            <React.Fragment key={name}>
+              <label htmlFor={`ticket-${name}`}>{label}</label>
+              <input id={`ticket-${name}`} maxLength={maxLength} value={form[name] || ""}
+                onChange={(event) => edit(name, event.target.value)} />
+            </React.Fragment>
+          ))}
+        </details>
         {["impact","urgency"].map(name=><React.Fragment key={name}><label htmlFor={name}>{name === "impact" ? "Impact" : "Urgency"}</label>
           <select id={name} value={form[name]} onChange={e=>edit(name,e.target.value)}><option value="">Unknown</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></React.Fragment>)}
       </fieldset>
@@ -189,7 +211,8 @@ export default function App() {
   const log = useRef(null);
   const state = work[id] || blank;
   const ticket = state.ticket;
-  const classification = state.messages.find((m) => m.run)?.run.classification;
+  const run = state.messages.find((m) => m.run)?.run;
+  const classification = run?.classification;
   function change(key, update) {
     setWork((all) => {
       const prior = all[key] || blank;
@@ -214,6 +237,11 @@ export default function App() {
   }
   function open(key) {
     select(key);
+    if (!api.demo) {
+      const url = new URL(location.href);
+      url.searchParams.set("ticket", key);
+      history.replaceState(null, "", url);
+    }
     if (!work[key]?.ticket) loadDetail(key);
   }
   async function start() {
@@ -328,6 +356,7 @@ export default function App() {
           setQueue(rows=>[ticket,...rows.filter(row=>row.id !== ticket.id)]);
           change(ticket.id,{ticket});
           select(ticket.id);
+          if (!api.demo) history.replaceState(null, "", "?ticket=" + encodeURIComponent(ticket.id));
           setCreating(false);
         }}/>}
         <nav className="panel queue" aria-label="Ticket queue">
@@ -395,10 +424,13 @@ export default function App() {
                     </dd>
                   </div>
                 </dl>
+                {classification && <p>{classification.subcategory} · Classifier score {classification.model_score.toFixed(2)}<br/>{classification.priority_reason}</p>}
                 <section className="description">
                   <h2>Description</h2>
                   <p>{ticket.description}</p>
                 </section>
+                {run && !api.demo && <AnalystOutcome key={run.run_id} ticket={ticket} run={run}
+                  onDecision={updated => change(updated.id, { ticket: updated })} />}
                 {state.submitted && (
                   <section className="description">
                     <h2>Last submitted reply</h2>
@@ -410,7 +442,7 @@ export default function App() {
             ) : (
               <p role="status">
                 {state.detailError ||
-                  (id ? "Loading ticket…" : "Open a ticket from the queue.")}
+                  (id ? "Loading ticket…" : "Create a new ticket or open one by ID.")}
                 {state.detailError && (
                   <button onClick={() => loadDetail(id)}>Retry</button>
                 )}

@@ -1,6 +1,6 @@
 ﻿import { tickets, procedures } from "./demo";
 
-const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const base = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "/api/v1" : "")).replace(/\/+$/, "");
 export const demo = !base;
 export const extensions =
   !demo && import.meta.env.VITE_DESK_EXTENSIONS === "true";
@@ -9,6 +9,12 @@ const pathFor = (id) => "/tickets/" + encodeURIComponent(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const enteredTicketsKey = "ticket-desk.demo.tickets";
 const enteredTickets = () => JSON.parse(localStorage.getItem(enteredTicketsKey) || "[]");
+const liveTicketsKey = "ticket-desk.live.tickets." + base;
+const savedLiveTickets = () => JSON.parse(localStorage.getItem(liveTicketsKey) || "[]");
+function rememberLiveTicket(ticket) {
+  const rows = savedLiveTickets().filter((row) => row.id !== ticket.id);
+  localStorage.setItem(liveTicketsKey, JSON.stringify([{ id: ticket.id, title: ticket.title }, ...rows].slice(0, 25)));
+}
 
 export async function createTicket(payload, key) {
   if (demo) {
@@ -20,7 +26,9 @@ export async function createTicket(payload, key) {
     return ticket;
   }
   const accepted = await post("/tickets", payload, key);
-  return getTicket(accepted.ticket_id);
+  const ticket = await getTicket(accepted.ticket_id);
+  rememberLiveTicket(ticket);
+  return ticket;
 }
 
 async function request(path, options = {}) {
@@ -52,7 +60,9 @@ export async function listTickets() {
   if (demo) return [...enteredTickets(), ...tickets];
   if (extensions) return (await request("/tickets?limit=20")).items;
   const id = new URLSearchParams(location.search).get("ticket");
-  return id ? [{ id, title: id }] : [];
+  const saved = savedLiveTickets();
+  if (!id) return saved;
+  return [{ id, title: id }, ...saved.filter((row) => row.id !== id)];
 }
 
 export async function getTicket(id) {
@@ -109,6 +119,20 @@ export const getSource = (id, version) =>
       "?" +
       new URLSearchParams({ index_version: version }),
   );
+
+export const auditUrl = (id) => base + "/runs/" + encodeURIComponent(id) + "/audit";
+
+// Keep the request key across a lost response, including after a page refresh.
+export async function recordOutcome(path, body) {
+  const storageKey = "ticket-desk.outcome." + base + path;
+  const payload = JSON.stringify(body);
+  const pending = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  const key = pending?.payload === payload ? pending.key : crypto.randomUUID();
+  sessionStorage.setItem(storageKey, JSON.stringify({ payload, key }));
+  const receipt = await post(path, body, key);
+  sessionStorage.removeItem(storageKey);
+  return receipt;
+}
 
 export async function followUp(id, question, key) {
   if (demo) {
