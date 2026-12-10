@@ -1,0 +1,60 @@
+I can authenticate, then the finance window throws me straight back to the login form|It started on 5.2; the dialog briefly showed FIN-SESSION-12
+Each time I log into Finance it takes me back to the first screen|A coworker can use this machine; my account gets FIN-AUTH-21
+Finance locked me out after I tried my usual password a few times|The app specifically says that my account is locked
+I can't log into the finance client with my usual credentials|The renewal notice on the login page says the password expired
+Finance starts to open, then closes before it shows my account|The small error window reads FIN-LAUNCH-04
+Clicking Finance opens a window for a second, then it disappears|I could see FIN-LAUNCH-19 on this machine
+The supplier report is way slower when I run the full date range|A report covering the last seven days usually comes back
+The ageing view never finishes loading, even for a small date range|Opening the default view instead of our team's saved one works
+Finance keeps looping back to approval even after I accept it|The current phone receives the request and shows it was accepted
+Can't get past the Finance sign-in approval screen|It keeps sending the verification to the handset I swapped out
+My Finance login started looping after the desktop client update|Launching from my pinned icon produces FIN-AUTH-37
+Updated the finance client and now the test login drops back to the prompt|The production entry still works; Test gives FIN-AUTH-44
+I can see the invoice list, but individual invoice pages barely open|The delay starts as soon as the document preview tries to load
+Invoice pages hang on my saved view but the application itself responds|They open normally when I change to the default search
+The finance window crashes immediately before it reaches the home page|The status flashes FIN-ADDIN-09 during the optional export module
+Remote connection stops after entering my credentials|VPN-CERT-31 is the last thing on screen; switching to mobile data made no difference
+VPN won't finish signing in even though I got through approval|Several other people on the same connection gateway are stuck too
+The old office link in the VPN app now refuses to start|The dropdown still shows our previous corporate connection name
+There's no usable work VPN entry on my new laptop|The profiles screen came up empty after the swap
+Connection drops soon after closing and reopening my laptop|It is stable until the device goes to sleep
+I sign into remote access but it kicks me out a few minutes later|The hotel wireless welcome page has returned when I check in a browser
+Remote access dies whenever my laptop moves near that meeting area|The wireless indicator itself goes off at the same time
+My VPN and Wi-Fi vanish then return every so often|The Wi-Fi list shows the saved guest network became active
+The corporate VPN connection won't open since version 4.0 arrived|Selecting our profile immediately flashes VPN-PROFILE-40
+The VPN entry fails as soon as I click it on an older client|This machine is still running 3.8 and shows VPN-PROFILE-38
+The remote client says I am in but none of our internal links work|Public websites still open. Internal addresses by name do not
+I get a solid VPN connection, but I can't load the CRM|The file share and other internal pages work over the same connection
+Office wireless fails at the same time most mornings|Two devices in the same section of the floor lose it together
+Only my laptop falls off Wi-Fi when I work away from power|The laptop beside me stays on the same network while plugged in
+The VPN reconnect spinner starts when I move to another network|Version 4.0 flashes VPN-RECONNECT-42 before dropping back
+The desktop inbox keeps requesting my account details|I can read and send messages in browser mail with the same account
+I sign in on desktop mail and it doesn't open my work inbox|The current profile indicator says Test
+The mail app disappears the moment I launch it|It gives MAIL-START-08 after the calendar add-on was updated
+Mail closes before my folders load|MAIL-START-16 appears under my Windows profile
+Desktop mail jumps back to account selection every time I log in|It started on 16.6 with MAIL-AUTH-66
+Since the app upgrade I can never get past the mail sign-in page|The client shows MAIL-AUTH-27; browser mail asks me to accept new terms
+The team mailbox opens very slowly, my own folders don't|I have two old shared folders configured for offline use
+The inbox is usable but I can't get desktop search results|Choosing a different folder works instantly; the search never completes
+Shared team messages are missing from desktop mail|I can still see the mailbox in the web inbox signed into the same account
+I lost the team's mailbox after I moved roles|The browser inbox also denies access
+One message will not leave Outbox, but my other mail is fine|It is the quote email with the large PDF attachment
+Everything I send stays queued|A message with no attachment also gets stuck and the app says offline
+Print preview shows the email but the old printer never gets it|I only see one printer choice in the mail print dialog
+Mail won't print this attachment even though the printer works elsewhere|The chosen queue is right; other applications can print
+The mail client exits as soon as it shows the last message|The 16.6 desktop app gives MAIL-PREVIEW-12; browser mail is usable
+I made a few login attempts and now Identity Portal refuses them all|The portal explicitly says the account is locked
+The portal rejected the password I've been using|There's a message asking me to change the expired password
+My phone isn't receiving the sign-in request|I switched to a new handset last week
+The approval screen waits but my current phone never shows an alert|Authenticator is still installed; notifications were disabled
+I can start password reset but cannot get through verification|The recovery contact shown on screen is outdated
+The password change form will not take the replacement password|A policy warning appears next to the field as I submit
+Identity support opened my account and it locked straight away again|It happened shortly after the managed desk phone came online
+The portal reports my account locked again just after an unlock|It comes back when I reopen the same remote desktop
+I get two approvals from just one attempt into the portal|There is an ID-MFA-23 message on my old 2.3 browser session
+I accept the request and it asks me to confirm again|Portal 2.4 shows ID-MFA-24 with another sign-in tab already open
+The password change went through, but the browser won't let me in|The login form is filling an old password entry without asking
+The reset succeeded but I still can't sign in at work|The confirmation I have shows the Test account
+I just came back from time off and the portal won't let me in|Someone else can sign in on the same workstation
+My portal sign-in was fine yesterday and now it is blocked|The page mentions the account is being reviewed by an administrator
+After the app approval, the web page stops at finishing|Identity Portal 2.4 shows ID-MFA-29 as I switch back from the authenticator
