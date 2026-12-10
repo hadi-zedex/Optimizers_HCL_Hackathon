@@ -46,6 +46,8 @@ The selected embedding model supports local inference and uses the MIT license. 
 
 ### API agreement before parallel implementation
 
+The proposed routes, behavior, OpenAPI schemas, and shared example payloads are ready for frontend and backend review. [API contract](api-contract.md) · [OpenAPI and fixtures](openapi.json)
+
 Document methods, routes, request and response fields, required and optional values, stable IDs, timestamps, allowed statuses, errors, idempotent submission, and recommendation-display acknowledgement before splitting frontend and backend work. Cover ticket submission, run polling/results, source details, search, feedback, attempted actions, resolution, review, and export.
 
 Use FastAPI OpenAPI as the machine-readable contract and commit shared JSON fixtures for a recommendation, escalation, generation outage, and invalid input. The frontend builds its API client and screens against those fixtures while the backend implements the same contract. Agree interface changes together and integrate the first real submit-to-result path early. Task assignments follow team agreement on these boundaries.
