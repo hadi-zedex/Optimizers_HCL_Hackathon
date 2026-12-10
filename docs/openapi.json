@@ -1,0 +1,2858 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "IT Ticket Analysis and Resolution Assistant API",
+    "version": "1.0.0",
+    "description": "Version 1 Streamlit and FastAPI contract for the shared synthetic demo. See api-contract.md for behavior, lifecycle rules, and integration checks."
+  },
+  "servers": [{"url":"http://localhost:8000","description":"Local FastAPI"}],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": ["Service"],
+        "summary": "Check HTTP process liveness",
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Health"},
+                "examples": {"health":{"$ref":"#/components/examples/health"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": ["Service"],
+        "summary": "Check database and active retrieval index readiness",
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Readiness"},
+                "examples": {"readiness":{"$ref":"#/components/examples/readiness"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets": {
+      "post": {
+        "operationId": "submitTicket",
+        "tags": ["Analysis"],
+        "summary": "Create a ticket and queue its analysis",
+        "parameters": [{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/TicketSubmission"},
+              "examples": {"submitTicket":{"$ref":"#/components/examples/submitTicket"}}
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Submission accepted. Poll the returned run URL.",
+            "headers": {"Location":{"description":"Relative URL of the analysis run.","schema":{"type":"string"}}},
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/AcceptedTicket"},
+                "examples": {"accepted":{"$ref":"#/components/examples/accepted"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{ticket_id}": {
+      "get": {
+        "operationId": "getTicket",
+        "tags": ["Analysis"],
+        "summary": "Read ticket status and latest handoff",
+        "parameters": [{"$ref":"#/components/parameters/TicketId"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Ticket"},
+                "examples": {
+                  "ticket": {"$ref":"#/components/examples/ticket"},
+                  "resolvedTicket": {"$ref":"#/components/examples/resolvedTicket"},
+                  "reopenedTicket": {"$ref":"#/components/examples/reopenedTicket"}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "operationId": "getRun",
+        "tags": ["Analysis"],
+        "summary": "Read or poll an analysis result",
+        "parameters": [{"$ref":"#/components/parameters/RunId"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Run"},
+                "examples": {
+                  "pending": {"$ref":"#/components/examples/pending"},
+                  "recommendation": {"$ref":"#/components/examples/recommendation"},
+                  "escalation": {"$ref":"#/components/examples/escalation"},
+                  "generationUnavailable": {"$ref":"#/components/examples/generationUnavailable"},
+                  "failedRun": {"$ref":"#/components/examples/failedRun"}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/display": {
+      "put": {
+        "operationId": "acknowledgeDisplay",
+        "tags": ["Analysis"],
+        "summary": "Record first recommendation display",
+        "parameters": [{"$ref":"#/components/parameters/RunId"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/DisplayReceipt"},
+                "examples": {"displayReceipt":{"$ref":"#/components/examples/displayReceipt"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "searchSources",
+        "tags": ["Evidence"],
+        "summary": "Search source records and metadata",
+        "parameters": [
+          {"$ref":"#/components/parameters/Query"},
+          {"$ref":"#/components/parameters/SourceType"},
+          {"$ref":"#/components/parameters/Application"},
+          {"$ref":"#/components/parameters/Category"},
+          {"$ref":"#/components/parameters/From"},
+          {"$ref":"#/components/parameters/To"},
+          {"$ref":"#/components/parameters/SourceStatus"},
+          {"$ref":"#/components/parameters/AssignmentGroup"},
+          {"$ref":"#/components/parameters/Environment"},
+          {"$ref":"#/components/parameters/IndexVersion"},
+          {"$ref":"#/components/parameters/Limit"},
+          {"$ref":"#/components/parameters/Offset"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/SourcePage"},
+                "examples": {"sources":{"$ref":"#/components/examples/sources"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources/{source_id}": {
+      "get": {
+        "operationId": "getSource",
+        "tags": ["Evidence"],
+        "summary": "Read masked source evidence from an index version",
+        "parameters": [{"$ref":"#/components/parameters/SourceId"},{"$ref":"#/components/parameters/IndexVersion"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/SourceDetail"},
+                "examples": {"sourceDetail":{"$ref":"#/components/examples/sourceDetail"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/feedback": {
+      "post": {
+        "operationId": "recordFeedback",
+        "tags": ["Ticket workflow"],
+        "summary": "Record feedback on a candidate or suggestion",
+        "parameters": [{"$ref":"#/components/parameters/RunId"},{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/FeedbackInput"},
+              "examples": {"feedbackInput":{"$ref":"#/components/examples/feedbackInput"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Feedback"},
+                "examples": {"feedbackRecorded":{"$ref":"#/components/examples/feedbackRecorded"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/duplicate": {
+      "put": {
+        "operationId": "setDuplicate",
+        "tags": ["Ticket workflow"],
+        "summary": "Confirm or clear a historical duplicate",
+        "parameters": [{"$ref":"#/components/parameters/TicketId"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/DuplicateInput"},
+              "examples": {"duplicateInput":{"$ref":"#/components/examples/duplicateInput"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Ticket"},
+                "examples": {"duplicateConfirmed":{"$ref":"#/components/examples/duplicateConfirmed"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/actions": {
+      "post": {
+        "operationId": "recordAction",
+        "tags": ["Ticket workflow"],
+        "summary": "Record an attempted action and outcome",
+        "parameters": [{"$ref":"#/components/parameters/TicketId"},{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/ActionInput"},
+              "examples": {"actionInput":{"$ref":"#/components/examples/actionInput"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Action"},
+                "examples": {"actionRecorded":{"$ref":"#/components/examples/actionRecorded"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/resolution": {
+      "post": {
+        "operationId": "decideResolution",
+        "tags": ["Ticket workflow"],
+        "summary": "Confirm resolution or record an unresolved handoff",
+        "parameters": [{"$ref":"#/components/parameters/TicketId"},{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/ResolutionInput"},
+              "examples": {"resolutionInput":{"$ref":"#/components/examples/resolutionInput"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Ticket"},
+                "examples": {
+                  "resolvedTicket": {"$ref":"#/components/examples/resolvedTicket"},
+                  "analystEscalatedTicket": {"$ref":"#/components/examples/analystEscalatedTicket"}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/reopen": {
+      "post": {
+        "operationId": "reopenTicket",
+        "tags": ["Ticket workflow"],
+        "summary": "Reopen a resolved ticket",
+        "parameters": [{"$ref":"#/components/parameters/TicketId"},{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/ReopenInput"},
+              "examples": {"reopenInput":{"$ref":"#/components/examples/reopenInput"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Ticket"},
+                "examples": {"reopenedTicket":{"$ref":"#/components/examples/reopenedTicket"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews": {
+      "get": {
+        "operationId": "listReviews",
+        "tags": ["Review"],
+        "summary": "List review queue entries",
+        "parameters": [
+          {"$ref":"#/components/parameters/ReviewStatus"},
+          {"$ref":"#/components/parameters/Limit"},
+          {"$ref":"#/components/parameters/Offset"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/ReviewPage"},
+                "examples": {"reviews":{"$ref":"#/components/examples/reviews"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{review_id}": {
+      "get": {
+        "operationId": "getReview",
+        "tags": ["Review"],
+        "summary": "Read a review and its publication status",
+        "parameters": [{"$ref":"#/components/parameters/ReviewId"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Review"},
+                "examples": {
+                  "review": {"$ref":"#/components/examples/review"},
+                  "reviewApproved": {"$ref":"#/components/examples/reviewApproved"}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{review_id}/decision": {
+      "put": {
+        "operationId": "decideReview",
+        "tags": ["Review"],
+        "summary": "Approve or reject a proposed index entry",
+        "parameters": [{"$ref":"#/components/parameters/ReviewId"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/ReviewDecisionInput"},
+              "examples": {"reviewDecision":{"$ref":"#/components/examples/reviewDecision"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Review"},
+                "examples": {"reviewApproved":{"$ref":"#/components/examples/reviewApproved"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/audit": {
+      "get": {
+        "operationId": "getRunAudit",
+        "tags": ["Reporting"],
+        "summary": "Read the masked run history and evaluation evidence",
+        "parameters": [{"$ref":"#/components/parameters/RunId"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/RunAudit"},
+                "examples": {"audit":{"$ref":"#/components/examples/audit"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/exports": {
+      "post": {
+        "operationId": "exportRunAudit",
+        "tags": ["Reporting"],
+        "summary": "Record and return a masked JSON export",
+        "parameters": [{"$ref":"#/components/parameters/RunId"},{"$ref":"#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/AuditExportInput"},
+              "examples": {"exportInput":{"$ref":"#/components/examples/exportInput"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Record created.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/AuditExport"},
+                "examples": {"exported":{"$ref":"#/components/examples/exported"}}
+              }
+            }
+          },
+          "404": {
+            "description": "Resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"notFound":{"$ref":"#/components/examples/notFound"}}
+              }
+            }
+          },
+          "409": {
+            "description": "Current state or idempotency key conflicts with the operation.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {
+                  "stateConflict": {"$ref":"#/components/examples/stateConflict"},
+                  "idempotencyConflict": {"$ref":"#/components/examples/idempotencyConflict"}
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "tags": ["Reporting"],
+        "summary": "Read assistant workflow metrics for submitted tickets",
+        "parameters": [{"$ref":"#/components/parameters/From"},{"$ref":"#/components/parameters/To"}],
+        "responses": {
+          "200": {
+            "description": "Operation completed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Metrics"},
+                "examples": {"metrics":{"$ref":"#/components/examples/metrics"}}
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or missing required field.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"invalidInput":{"$ref":"#/components/examples/invalidInput"}}
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"internalError":{"$ref":"#/components/examples/internalError"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Required service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "examples": {"serviceNotReady":{"$ref":"#/components/examples/serviceNotReady"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "TicketId": {
+        "name": "ticket_id",
+        "in": "path",
+        "description": "Stable ticket ID.",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "RunId": {
+        "name": "run_id",
+        "in": "path",
+        "description": "Stable analysis run ID.",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "SourceId": {
+        "name": "source_id",
+        "in": "path",
+        "description": "Stable evidence source ID.",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "ReviewId": {
+        "name": "review_id",
+        "in": "path",
+        "description": "Stable review ID.",
+        "required": true,
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Client-generated key retained for retries of the same write.",
+        "schema": {"type":"string","minLength":8,"maxLength":128,"pattern":"^[A-Za-z0-9._-]+$"}
+      },
+      "Query": {
+        "name": "q",
+        "in": "query",
+        "description": "Keyword search across masked title and description.",
+        "schema": {"type":"string","minLength":1,"maxLength":200}
+      },
+      "SourceType": {
+        "name": "source_type",
+        "in": "query",
+        "description": "Source type filter.",
+        "schema": {"type":"string","enum":["historical_ticket","knowledge_article","reviewed_ticket"]}
+      },
+      "Application": {
+        "name": "application",
+        "in": "query",
+        "description": "Application filter.",
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "Category": {
+        "name": "category",
+        "in": "query",
+        "description": "Category filter.",
+        "schema": {"type":"string","enum":["Access and Identity","Application Failure","Configuration","Network"]}
+      },
+      "From": {
+        "name": "created_from",
+        "in": "query",
+        "description": "Inclusive lower created_at bound.",
+        "schema": {"type":"string","format":"date-time"}
+      },
+      "To": {
+        "name": "created_to",
+        "in": "query",
+        "description": "Exclusive upper created_at bound.",
+        "schema": {"type":"string","format":"date-time"}
+      },
+      "SourceStatus": {
+        "name": "status",
+        "in": "query",
+        "description": "Source status filter.",
+        "schema": {"type":"string","enum":["resolved","reopened","unresolved","escalated","approved"]}
+      },
+      "AssignmentGroup": {
+        "name": "assignment_group",
+        "in": "query",
+        "description": "Assignment group metadata filter.",
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "Environment": {
+        "name": "environment",
+        "in": "query",
+        "description": "Environment metadata filter.",
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "IndexVersion": {
+        "name": "index_version",
+        "in": "query",
+        "description": "Source snapshot. Omit to use the active version.",
+        "schema": {"type":"string","minLength":1,"maxLength":100}
+      },
+      "ReviewStatus": {
+        "name": "status",
+        "in": "query",
+        "description": "Review status filter. Omit to show pending reviews.",
+        "schema": {"type":"string","enum":["pending","approved","rejected","cancelled"],"default":"pending"}
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "description": "Page size.",
+        "schema": {"type":"integer","minimum":1,"maximum":100,"default":20}
+      },
+      "Offset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Number of matching records to skip.",
+        "schema": {"type":"integer","minimum":0,"default":0}
+      }
+    },
+    "schemas": {
+      "TicketSubmission": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"type":"string","minLength":1,"maxLength":12000},
+          "symptoms": {"type":"array","items":{"type":"string","minLength":1,"maxLength":500},"maxItems":20},
+          "application": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "app_version": {"anyOf":[{"type":"string","minLength":1,"maxLength":50},{"type":"null"}]},
+          "service": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "environment": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "exact_error": {"anyOf":[{"type":"string","minLength":1,"maxLength":1000},{"type":"null"}]},
+          "impact": {"anyOf":[{"type":"string","enum":["low","medium","high"]},{"type":"null"}]},
+          "urgency": {"anyOf":[{"type":"string","enum":["low","medium","high"]},{"type":"null"}]},
+          "actions_already_tried": {"type":"array","items":{"type":"string","minLength":1,"maxLength":2000},"maxItems":20},
+          "created_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        },
+        "required": ["title","description"]
+      },
+      "Ticket": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "status": {"type":"string","enum":["open","escalated","resolved","reopened"]},
+          "received_at": {"type":"string","format":"date-time"},
+          "resolved_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+          "reopened_at": {"type":"array","items":{"type":"string","format":"date-time"}},
+          "latest_handoff": {"anyOf":[{"$ref":"#/components/schemas/Handoff"},{"type":"null"}]},
+          "confirmed_duplicate_source_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "title": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"type":"string","minLength":1,"maxLength":12000},
+          "symptoms": {"type":"array","items":{"type":"string","minLength":1,"maxLength":500},"maxItems":20},
+          "application": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "app_version": {"anyOf":[{"type":"string","minLength":1,"maxLength":50},{"type":"null"}]},
+          "service": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "environment": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "exact_error": {"anyOf":[{"type":"string","minLength":1,"maxLength":1000},{"type":"null"}]},
+          "impact": {"anyOf":[{"type":"string","enum":["low","medium","high"]},{"type":"null"}]},
+          "urgency": {"anyOf":[{"type":"string","enum":["low","medium","high"]},{"type":"null"}]},
+          "actions_already_tried": {"type":"array","items":{"type":"string","minLength":1,"maxLength":2000},"maxItems":20},
+          "created_at": {"type":"string","format":"date-time"}
+        },
+        "required": [
+          "ticket_id",
+          "run_id",
+          "status",
+          "received_at",
+          "resolved_at",
+          "reopened_at",
+          "latest_handoff",
+          "confirmed_duplicate_source_id",
+          "title",
+          "description",
+          "symptoms",
+          "application",
+          "app_version",
+          "service",
+          "environment",
+          "exact_error",
+          "impact",
+          "urgency",
+          "actions_already_tried",
+          "created_at"
+        ]
+      },
+      "AcceptedTicket": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "run_url": {"type":"string","minLength":1,"maxLength":200}
+        },
+        "required": ["ticket_id","run_id","run_url"]
+      },
+      "Classification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "category": {"type":"string","enum":["Access and Identity","Application Failure","Configuration","Network"]},
+          "subcategory": {
+            "type": "string",
+            "enum": [
+              "Password reset",
+              "Account locked",
+              "Multi-factor prompt",
+              "Crash on launch",
+              "Login error after update",
+              "Slow performance",
+              "Email profile",
+              "Printer setup",
+              "VPN profile",
+              "VPN connectivity",
+              "Wi-Fi drop"
+            ]
+          },
+          "model_score": {"type":"number","minimum":0,"maximum":1},
+          "priority": {"type":"string","enum":["P1","P2","P3","P4","unknown"]},
+          "priority_review_required": {"type":"boolean"},
+          "priority_reason": {"anyOf":[{"type":"string","minLength":1,"maxLength":500},{"type":"null"}]}
+        },
+        "required": ["category","subcategory","model_score","priority","priority_review_required","priority_reason"]
+      },
+      "ReasonCode": {
+        "type": "string",
+        "enum": ["NO_EVIDENCE","AMBIGUOUS","CONFLICT","VALIDATION_FAIL","GENERATION_UNAVAILABLE","ANALYST_NOT_RESOLVED"]
+      },
+      "Handoff": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "handoff_id": {"type":"string","minLength":1,"maxLength":100},
+          "reason_code": {"$ref":"#/components/schemas/ReasonCode"},
+          "summary": {"type":"string","minLength":1,"maxLength":2000},
+          "missing_context": {"type":"array","items":{"type":"string","minLength":1,"maxLength":500}},
+          "considered_source_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":100}},
+          "attempted_actions": {"type":"array","items":{"$ref":"#/components/schemas/Action"}},
+          "routing_suggestion": {"anyOf":[{"type":"string","minLength":1,"maxLength":500},{"type":"null"}]},
+          "created_at": {"type":"string","format":"date-time"}
+        },
+        "required": [
+          "handoff_id",
+          "reason_code",
+          "summary",
+          "missing_context",
+          "considered_source_ids",
+          "attempted_actions",
+          "routing_suggestion",
+          "created_at"
+        ]
+      },
+      "SourceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":100},
+          "source_type": {"type":"string","enum":["historical_ticket","knowledge_article","reviewed_ticket"]},
+          "title": {"type":"string","minLength":1,"maxLength":500},
+          "status": {"type":"string","enum":["resolved","reopened","unresolved","escalated","approved"]},
+          "application": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "applicable_versions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":50}},
+          "environment": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "service": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "assignment_group": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "category": {
+            "anyOf": [
+              {"type":"string","enum":["Access and Identity","Application Failure","Configuration","Network"]},
+              {"type":"null"}
+            ]
+          },
+          "source_version": {"type":"string","minLength":1,"maxLength":100},
+          "created_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        },
+        "required": [
+          "source_id",
+          "source_type",
+          "title",
+          "status",
+          "application",
+          "applicable_versions",
+          "environment",
+          "service",
+          "assignment_group",
+          "category",
+          "source_version",
+          "created_at"
+        ]
+      },
+      "SourceDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":100},
+          "source_type": {"type":"string","enum":["historical_ticket","knowledge_article","reviewed_ticket"]},
+          "title": {"type":"string","minLength":1,"maxLength":500},
+          "status": {"type":"string","enum":["resolved","reopened","unresolved","escalated","approved"]},
+          "application": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "applicable_versions": {"type":"array","items":{"type":"string","minLength":1,"maxLength":50}},
+          "environment": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "service": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "assignment_group": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "category": {
+            "anyOf": [
+              {"type":"string","enum":["Access and Identity","Application Failure","Configuration","Network"]},
+              {"type":"null"}
+            ]
+          },
+          "source_version": {"type":"string","minLength":1,"maxLength":100},
+          "created_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+          "index_version": {"type":"string","minLength":1,"maxLength":100},
+          "description": {"anyOf":[{"type":"string","minLength":1,"maxLength":12000},{"type":"null"}]},
+          "procedure": {"anyOf":[{"type":"string","minLength":1,"maxLength":12000},{"type":"null"}]},
+          "prerequisites": {"type":"array","items":{"type":"string","minLength":1,"maxLength":2000}}
+        },
+        "required": [
+          "source_id",
+          "source_type",
+          "title",
+          "status",
+          "application",
+          "applicable_versions",
+          "environment",
+          "service",
+          "assignment_group",
+          "category",
+          "source_version",
+          "created_at",
+          "index_version",
+          "description",
+          "procedure",
+          "prerequisites"
+        ]
+      },
+      "Candidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":100},
+          "source_type": {"type":"string","enum":["historical_ticket","knowledge_article","reviewed_ticket"]},
+          "title": {"type":"string","minLength":1,"maxLength":500},
+          "source_version": {"type":"string","minLength":1,"maxLength":100},
+          "vector_rank": {"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},
+          "keyword_rank": {"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},
+          "fused_rank": {"type":"integer","minimum":1}
+        },
+        "required": ["source_id","source_type","title","source_version","vector_rank","keyword_rank","fused_rank"]
+      },
+      "Citation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":100},
+          "excerpt": {"type":"string","minLength":1,"maxLength":2000},
+          "support_reason": {"type":"string","minLength":1,"maxLength":500}
+        },
+        "required": ["source_id","excerpt","support_reason"]
+      },
+      "Step": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_id": {"type":"string","minLength":1,"maxLength":100},
+          "instruction": {"type":"string","minLength":1,"maxLength":2000},
+          "citations": {"type":"array","items":{"$ref":"#/components/schemas/Citation"},"minItems":1}
+        },
+        "required": ["step_id","instruction","citations"]
+      },
+      "Suggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "suggestion_id": {"type":"string","minLength":1,"maxLength":100},
+          "title": {"type":"string","minLength":1,"maxLength":200},
+          "summary": {"type":"string","minLength":1,"maxLength":2000},
+          "prerequisites": {"type":"array","items":{"type":"string","minLength":1,"maxLength":2000}},
+          "applicability_reason": {"type":"string","minLength":1,"maxLength":2000},
+          "steps": {"type":"array","items":{"$ref":"#/components/schemas/Step"},"minItems":1}
+        },
+        "required": ["suggestion_id","title","summary","prerequisites","applicability_reason","steps"]
+      },
+      "PendingRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "received_at": {"type":"string","format":"date-time"},
+          "status": {"type":"string","enum":["queued","running"]}
+        },
+        "required": ["run_id","ticket_id","received_at","status"]
+      },
+      "RecommendedRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "received_at": {"type":"string","format":"date-time"},
+          "completed_at": {"type":"string","format":"date-time"},
+          "classification": {"$ref":"#/components/schemas/Classification"},
+          "index_version": {"type":"string","minLength":1,"maxLength":100},
+          "candidates": {"type":"array","items":{"$ref":"#/components/schemas/Candidate"},"maxItems":3},
+          "status": {"const":"recommended"},
+          "summary": {"type":"string","minLength":1,"maxLength":2000},
+          "evidence_strength": {"type":"string","enum":["high","medium"]},
+          "evidence_strength_reason": {"type":"string","minLength":1,"maxLength":500},
+          "suggestions": {"type":"array","items":{"$ref":"#/components/schemas/Suggestion"},"minItems":1},
+          "recommendation_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        },
+        "required": [
+          "run_id",
+          "ticket_id",
+          "received_at",
+          "completed_at",
+          "classification",
+          "index_version",
+          "candidates",
+          "status",
+          "summary",
+          "evidence_strength",
+          "evidence_strength_reason",
+          "suggestions",
+          "recommendation_at"
+        ]
+      },
+      "EscalatedRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "received_at": {"type":"string","format":"date-time"},
+          "completed_at": {"type":"string","format":"date-time"},
+          "classification": {"$ref":"#/components/schemas/Classification"},
+          "index_version": {"type":"string","minLength":1,"maxLength":100},
+          "candidates": {"type":"array","items":{"$ref":"#/components/schemas/Candidate"},"maxItems":3},
+          "status": {"const":"escalated"},
+          "handoff": {"$ref":"#/components/schemas/Handoff"}
+        },
+        "required": [
+          "run_id",
+          "ticket_id",
+          "received_at",
+          "completed_at",
+          "classification",
+          "index_version",
+          "candidates",
+          "status",
+          "handoff"
+        ]
+      },
+      "FailedRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "received_at": {"type":"string","format":"date-time"},
+          "status": {"const":"failed"},
+          "completed_at": {"type":"string","format":"date-time"},
+          "error": {"$ref":"#/components/schemas/ErrorDetail"}
+        },
+        "required": ["run_id","ticket_id","received_at","status","completed_at","error"]
+      },
+      "Run": {
+        "oneOf": [
+          {"$ref":"#/components/schemas/PendingRun"},
+          {"$ref":"#/components/schemas/RecommendedRun"},
+          {"$ref":"#/components/schemas/EscalatedRun"},
+          {"$ref":"#/components/schemas/FailedRun"}
+        ]
+      },
+      "DisplayReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "recommendation_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["run_id","recommendation_at"]
+      },
+      "FeedbackInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "target_type": {"type":"string","enum":["candidate","suggestion"]},
+          "target_id": {"type":"string","minLength":1,"maxLength":100},
+          "label": {"type":"string","enum":["useful","incorrect","unresolved"]},
+          "note": {"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"type":"null"}]}
+        },
+        "required": ["actor_label","target_type","target_id","label"]
+      },
+      "Feedback": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "feedback_id": {"type":"string","minLength":1,"maxLength":100},
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "target_type": {"type":"string","enum":["candidate","suggestion"]},
+          "target_id": {"type":"string","minLength":1,"maxLength":100},
+          "label": {"type":"string","enum":["useful","incorrect","unresolved"]},
+          "note": {"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"type":"null"}]},
+          "created_at": {"type":"string","format":"date-time"}
+        },
+        "required": ["feedback_id","run_id","actor_label","target_type","target_id","label","note","created_at"]
+      },
+      "DuplicateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "source_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]}
+        },
+        "required": ["actor_label","source_id"]
+      },
+      "ActionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "description": {"type":"string","minLength":1,"maxLength":2000},
+          "outcome": {"type":"string","minLength":1,"maxLength":2000},
+          "run_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "suggestion_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "step_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]}
+        },
+        "required": ["actor_label","description","outcome"]
+      },
+      "Action": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "description": {"type":"string","minLength":1,"maxLength":2000},
+          "outcome": {"type":"string","minLength":1,"maxLength":2000},
+          "run_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "suggestion_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "step_id": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]},
+          "action_tried_at": {"type":"string","format":"date-time"}
+        },
+        "required": [
+          "action_id",
+          "ticket_id",
+          "actor_label",
+          "description",
+          "outcome",
+          "run_id",
+          "suggestion_id",
+          "step_id",
+          "action_tried_at"
+        ]
+      },
+      "ResolutionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "decision": {"type":"string","enum":["resolved","unresolved"]},
+          "note": {"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"type":"null"}]}
+        },
+        "required": ["actor_label","decision"]
+      },
+      "ReopenInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "reason": {"type":"string","minLength":1,"maxLength":2000}
+        },
+        "required": ["actor_label","reason"]
+      },
+      "Review": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {"type":"string","minLength":1,"maxLength":100},
+          "ticket_id": {"type":"string","minLength":1,"maxLength":100},
+          "run_id": {"type":"string","minLength":1,"maxLength":100},
+          "status": {"type":"string","enum":["pending","approved","rejected","cancelled"]},
+          "resolver_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "reviewer_label": {
+            "anyOf": [{"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},{"type":"null"}]
+          },
+          "relevant_action_ids": {"type":"array","items":{"type":"string","minLength":1,"maxLength":100},"minItems":1},
+          "decision_note": {"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"type":"null"}]},
+          "created_at": {"type":"string","format":"date-time"},
+          "decided_at": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+          "index_publication": {"type":"string","enum":["not_applicable","pending","published"]},
+          "published_index_version": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]}
+        },
+        "required": [
+          "review_id",
+          "ticket_id",
+          "run_id",
+          "status",
+          "resolver_label",
+          "reviewer_label",
+          "relevant_action_ids",
+          "decision_note",
+          "created_at",
+          "decided_at",
+          "index_publication",
+          "published_index_version"
+        ]
+      },
+      "ReviewDecisionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reviewer_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "decision": {"type":"string","enum":["approved","rejected"]},
+          "note": {"type":"string","minLength":1,"maxLength":2000}
+        },
+        "required": ["reviewer_label","decision","note"]
+      },
+      "SourcePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/SourceSummary"}},
+          "limit": {"type":"integer","minimum":1,"maximum":100},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0},
+          "index_version": {"type":"string","minLength":1,"maxLength":100}
+        },
+        "required": ["items","limit","offset","total","index_version"]
+      },
+      "ReviewPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/Review"}},
+          "limit": {"type":"integer","minimum":1,"maximum":100},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
+        },
+        "required": ["items","limit","offset","total"]
+      },
+      "RunConfiguration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataset_version": {"type":"string","minLength":1,"maxLength":100},
+          "classifier_version": {"type":"string","minLength":1,"maxLength":100},
+          "embedding_model_revision": {"type":"string","minLength":1,"maxLength":100},
+          "index_version": {"type":"string","minLength":1,"maxLength":100},
+          "generation_model": {"type":"string","minLength":1,"maxLength":100},
+          "prompt_version": {"type":"string","minLength":1,"maxLength":100},
+          "rrf_c": {"type":"integer","minimum":1},
+          "vector_top_k": {"type":"integer","minimum":1},
+          "keyword_top_k": {"type":"integer","minimum":1}
+        },
+        "required": [
+          "dataset_version",
+          "classifier_version",
+          "embedding_model_revision",
+          "index_version",
+          "generation_model",
+          "prompt_version",
+          "rrf_c",
+          "vector_top_k",
+          "keyword_top_k"
+        ]
+      },
+      "RetrievalTrace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type":"string","minLength":1,"maxLength":100},
+          "source_version": {"type":"string","minLength":1,"maxLength":100},
+          "vector_rank": {"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},
+          "keyword_rank": {"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},
+          "fused_rank": {"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},
+          "selected": {"type":"boolean"}
+        },
+        "required": ["source_id","source_version","vector_rank","keyword_rank","fused_rank","selected"]
+      },
+      "AuditEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {"type":"string","minLength":1,"maxLength":100},
+          "type": {
+            "type": "string",
+            "enum": [
+              "ticket_received",
+              "run_started",
+              "classified",
+              "retrieved",
+              "gate_decided",
+              "generation_started",
+              "generation_completed",
+              "validation_completed",
+              "recommendation_displayed",
+              "feedback_recorded",
+              "action_recorded",
+              "duplicate_updated",
+              "escalated",
+              "resolved",
+              "reopened",
+              "review_decided",
+              "source_published",
+              "exported",
+              "run_failed"
+            ]
+          },
+          "recorded_at": {"type":"string","format":"date-time"},
+          "actor_label": {
+            "anyOf": [{"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},{"type":"null"}]
+          },
+          "note": {"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"type":"null"}]},
+          "outcome_code": {"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"type":"null"}]}
+        },
+        "required": ["event_id","type","recorded_at","actor_label","note","outcome_code"]
+      },
+      "RunAudit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticket": {"$ref":"#/components/schemas/Ticket"},
+          "run": {"$ref":"#/components/schemas/Run"},
+          "configuration": {"anyOf":[{"$ref":"#/components/schemas/RunConfiguration"},{"type":"null"}]},
+          "retrieval_trace": {"type":"array","items":{"$ref":"#/components/schemas/RetrievalTrace"}},
+          "feedback": {"type":"array","items":{"$ref":"#/components/schemas/Feedback"}},
+          "actions": {"type":"array","items":{"$ref":"#/components/schemas/Action"}},
+          "reviews": {"type":"array","items":{"$ref":"#/components/schemas/Review"}},
+          "events": {"type":"array","items":{"$ref":"#/components/schemas/AuditEvent"}}
+        },
+        "required": ["ticket","run","configuration","retrieval_trace","feedback","actions","reviews","events"]
+      },
+      "AuditExportInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"operator_label":{"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."}},
+        "required": ["operator_label"]
+      },
+      "AuditExport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "export_id": {"type":"string","minLength":1,"maxLength":100},
+          "exported_at": {"type":"string","format":"date-time"},
+          "operator_label": {"type":"string","minLength":1,"maxLength":100,"description":"Self-declared demo label."},
+          "audit": {"$ref":"#/components/schemas/RunAudit"}
+        },
+        "required": ["export_id","exported_at","operator_label","audit"]
+      },
+      "Metrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tickets_received": {"type":"integer","minimum":0},
+          "tickets_with_confirmed_resolution": {"type":"integer","minimum":0},
+          "tickets_without_confirmed_resolution": {"type":"integer","minimum":0},
+          "mttr_seconds": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+          "recommendations_displayed": {"type":"integer","minimum":0},
+          "mean_recommendation_latency_seconds": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+          "first_touch_resolved": {"type":"integer","minimum":0},
+          "reopened_tickets": {"type":"integer","minimum":0},
+          "escalations_by_reason": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"reason_code":{"$ref":"#/components/schemas/ReasonCode"},"count":{"type":"integer","minimum":0}},
+              "required": ["reason_code","count"]
+            }
+          },
+          "suggestion_feedback_counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "useful": {"type":"integer","minimum":0},
+              "incorrect": {"type":"integer","minimum":0},
+              "unresolved": {"type":"integer","minimum":0}
+            },
+            "required": ["useful","incorrect","unresolved"]
+          }
+        },
+        "required": [
+          "tickets_received",
+          "tickets_with_confirmed_resolution",
+          "tickets_without_confirmed_resolution",
+          "mttr_seconds",
+          "recommendations_displayed",
+          "mean_recommendation_latency_seconds",
+          "first_touch_resolved",
+          "reopened_tickets",
+          "escalations_by_reason",
+          "suggestion_feedback_counts"
+        ]
+      },
+      "Health": {"type":"object","additionalProperties":false,"properties":{"status":{"const":"ok"}},"required":["status"]},
+      "Readiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"status":{"const":"ready"},"index_version":{"type":"string","minLength":1,"maxLength":100}},
+        "required": ["status","index_version"]
+      },
+      "FieldError": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {"type":"string","minLength":1,"maxLength":200},
+          "message": {"type":"string","minLength":1,"maxLength":500}
+        },
+        "required": ["field","message"]
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "INVALID_REQUEST",
+              "NOT_FOUND",
+              "STATE_CONFLICT",
+              "IDEMPOTENCY_CONFLICT",
+              "SERVICE_NOT_READY",
+              "INTERNAL_ERROR",
+              "RUN_FAILED"
+            ]
+          },
+          "message": {"type":"string","minLength":1,"maxLength":500},
+          "fields": {"type":"array","items":{"$ref":"#/components/schemas/FieldError"}},
+          "retryable": {"type":"boolean"}
+        },
+        "required": ["code","message","fields","retryable"]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"error":{"$ref":"#/components/schemas/ErrorDetail"}},
+        "required": ["error"]
+      }
+    },
+    "examples": {
+      "health": {"value":{"status":"ok"}},
+      "readiness": {"value":{"status":"ready","index_version":"index-demo-01"}},
+      "submitTicket": {
+        "value": {
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium"
+        }
+      },
+      "accepted": {"value":{"ticket_id":"ticket-demo-01","run_id":"run-demo-01","run_url":"/api/v1/runs/run-demo-01"}},
+      "pending": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "received_at": "2026-12-10T09:00:00Z",
+          "status": "running"
+        }
+      },
+      "recommendation": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "received_at": "2026-12-10T09:00:00Z",
+          "completed_at": "2026-12-10T09:00:02Z",
+          "classification": {
+            "category": "Configuration",
+            "subcategory": "Printer setup",
+            "model_score": 0.81,
+            "priority": "P4",
+            "priority_review_required": false,
+            "priority_reason": null
+          },
+          "index_version": "index-demo-01",
+          "candidates": [
+            {
+              "source_id": "historical-demo-01",
+              "source_type": "historical_ticket",
+              "title": "Office printer offline after reconnect",
+              "source_version": "1",
+              "vector_rank": 1,
+              "keyword_rank": 2,
+              "fused_rank": 1
+            }
+          ],
+          "status": "recommended",
+          "summary": "The workstation reports the approved printer queue as offline.",
+          "evidence_strength": "high",
+          "evidence_strength_reason": "A resolved case matches the symptom and environment.",
+          "suggestions": [
+            {
+              "suggestion_id": "suggestion-demo-01",
+              "title": "Re-add the approved printer queue",
+              "summary": "Refresh the printer entry on the affected workstation.",
+              "prerequisites": ["Confirm the approved queue name."],
+              "applicability_reason": "Another workstation can still reach the printer.",
+              "steps": [
+                {
+                  "step_id": "step-demo-01",
+                  "instruction": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                  "citations": [
+                    {
+                      "source_id": "historical-demo-01",
+                      "excerpt": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                      "support_reason": "The source records this action for the same symptom."
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "recommendation_at": null
+        }
+      },
+      "escalation": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "received_at": "2026-12-10T09:00:00Z",
+          "completed_at": "2026-12-10T09:00:02Z",
+          "classification": {
+            "category": "Configuration",
+            "subcategory": "Printer setup",
+            "model_score": 0.81,
+            "priority": "P4",
+            "priority_review_required": false,
+            "priority_reason": null
+          },
+          "index_version": "index-demo-01",
+          "candidates": [
+            {
+              "source_id": "historical-demo-01",
+              "source_type": "historical_ticket",
+              "title": "Office printer offline after reconnect",
+              "source_version": "1",
+              "vector_rank": 1,
+              "keyword_rank": 2,
+              "fused_rank": 1
+            }
+          ],
+          "status": "escalated",
+          "handoff": {
+            "handoff_id": "handoff-demo-01",
+            "reason_code": "NO_EVIDENCE",
+            "summary": "No retrieved procedure supports the reported printer issue.",
+            "missing_context": [],
+            "considered_source_ids": ["historical-demo-01"],
+            "attempted_actions": [],
+            "routing_suggestion": null,
+            "created_at": "2026-12-10T09:00:02Z"
+          }
+        }
+      },
+      "generationUnavailable": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "received_at": "2026-12-10T09:00:00Z",
+          "completed_at": "2026-12-10T09:00:02Z",
+          "classification": {
+            "category": "Configuration",
+            "subcategory": "Printer setup",
+            "model_score": 0.81,
+            "priority": "P4",
+            "priority_review_required": false,
+            "priority_reason": null
+          },
+          "index_version": "index-demo-01",
+          "candidates": [
+            {
+              "source_id": "historical-demo-01",
+              "source_type": "historical_ticket",
+              "title": "Office printer offline after reconnect",
+              "source_version": "1",
+              "vector_rank": 1,
+              "keyword_rank": 2,
+              "fused_rank": 1
+            }
+          ],
+          "status": "escalated",
+          "handoff": {
+            "handoff_id": "handoff-demo-01",
+            "reason_code": "GENERATION_UNAVAILABLE",
+            "summary": "The generation provider is unavailable. Review the retrieved evidence.",
+            "missing_context": [],
+            "considered_source_ids": ["historical-demo-01"],
+            "attempted_actions": [],
+            "routing_suggestion": null,
+            "created_at": "2026-12-10T09:00:02Z"
+          }
+        }
+      },
+      "failedRun": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "received_at": "2026-12-10T09:00:00Z",
+          "completed_at": "2026-12-10T09:00:02Z",
+          "status": "failed",
+          "error": {"code":"RUN_FAILED","message":"The analysis could not be completed.","fields":[],"retryable":false}
+        }
+      },
+      "invalidInput": {
+        "value": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Title is required.",
+            "fields": [{"field":"title","message":"Enter a title."}],
+            "retryable": false
+          }
+        }
+      },
+      "notFound": {
+        "value": {
+          "error": {"code":"NOT_FOUND","message":"The requested resource was not found.","fields":[],"retryable":false}
+        }
+      },
+      "stateConflict": {
+        "value": {
+          "error": {
+            "code": "STATE_CONFLICT",
+            "message": "This action is not available in the current state.",
+            "fields": [],
+            "retryable": false
+          }
+        }
+      },
+      "idempotencyConflict": {
+        "value": {
+          "error": {
+            "code": "IDEMPOTENCY_CONFLICT",
+            "message": "This key was used for a different request.",
+            "fields": [],
+            "retryable": false
+          }
+        }
+      },
+      "serviceNotReady": {
+        "value": {
+          "error": {"code":"SERVICE_NOT_READY","message":"The source index is being restored.","fields":[],"retryable":true}
+        }
+      },
+      "internalError": {
+        "value": {
+          "error": {
+            "code": "INTERNAL_ERROR",
+            "message": "The service could not complete the request.",
+            "fields": [],
+            "retryable": false
+          }
+        }
+      },
+      "ticket": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "open",
+          "received_at": "2026-12-10T09:00:00Z",
+          "created_at": "2026-12-10T09:00:00Z",
+          "resolved_at": null,
+          "reopened_at": [],
+          "latest_handoff": null,
+          "confirmed_duplicate_source_id": null,
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium",
+          "symptoms": [],
+          "application": null,
+          "app_version": null,
+          "service": null,
+          "exact_error": null,
+          "actions_already_tried": []
+        }
+      },
+      "displayReceipt": {"value":{"run_id":"run-demo-01","recommendation_at":"2026-12-10T09:00:05Z"}},
+      "sources": {
+        "value": {
+          "items": [
+            {
+              "source_id": "historical-demo-01",
+              "source_type": "historical_ticket",
+              "title": "Office printer offline after reconnect",
+              "status": "resolved",
+              "application": null,
+              "applicable_versions": [],
+              "environment": "Production",
+              "service": "Printing",
+              "assignment_group": "Service Desk",
+              "category": "Configuration",
+              "source_version": "1",
+              "created_at": "2026-11-20T09:00:00Z"
+            }
+          ],
+          "limit": 20,
+          "offset": 0,
+          "total": 1,
+          "index_version": "index-demo-01"
+        }
+      },
+      "sourceDetail": {
+        "value": {
+          "source_id": "historical-demo-01",
+          "source_type": "historical_ticket",
+          "title": "Office printer offline after reconnect",
+          "status": "resolved",
+          "application": null,
+          "applicable_versions": [],
+          "environment": "Production",
+          "service": "Printing",
+          "assignment_group": "Service Desk",
+          "category": "Configuration",
+          "source_version": "1",
+          "created_at": "2026-11-20T09:00:00Z",
+          "index_version": "index-demo-01",
+          "description": "One workstation could not print after reconnecting.",
+          "procedure": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+          "prerequisites": ["Confirm the approved queue name."]
+        }
+      },
+      "feedbackInput": {
+        "value": {
+          "actor_label": "demo-analyst",
+          "target_type": "suggestion",
+          "target_id": "suggestion-demo-01",
+          "label": "useful",
+          "note": null
+        }
+      },
+      "feedbackRecorded": {
+        "value": {
+          "feedback_id": "feedback-demo-01",
+          "run_id": "run-demo-01",
+          "actor_label": "demo-analyst",
+          "target_type": "suggestion",
+          "target_id": "suggestion-demo-01",
+          "label": "useful",
+          "note": null,
+          "created_at": "2026-12-10T09:00:05Z"
+        }
+      },
+      "duplicateInput": {"value":{"actor_label":"demo-analyst","source_id":"historical-demo-01"}},
+      "duplicateConfirmed": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "open",
+          "received_at": "2026-12-10T09:00:00Z",
+          "created_at": "2026-12-10T09:00:00Z",
+          "resolved_at": null,
+          "reopened_at": [],
+          "latest_handoff": null,
+          "confirmed_duplicate_source_id": "historical-demo-01",
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium",
+          "symptoms": [],
+          "application": null,
+          "app_version": null,
+          "service": null,
+          "exact_error": null,
+          "actions_already_tried": []
+        }
+      },
+      "actionInput": {
+        "value": {
+          "actor_label": "demo-analyst",
+          "description": "Re-added the approved printer queue.",
+          "outcome": "Test page printed.",
+          "run_id": "run-demo-01",
+          "suggestion_id": "suggestion-demo-01",
+          "step_id": "step-demo-01"
+        }
+      },
+      "actionRecorded": {
+        "value": {
+          "action_id": "action-demo-01",
+          "ticket_id": "ticket-demo-01",
+          "actor_label": "demo-analyst",
+          "description": "Re-added the approved printer queue.",
+          "outcome": "Test page printed.",
+          "run_id": "run-demo-01",
+          "suggestion_id": "suggestion-demo-01",
+          "step_id": "step-demo-01",
+          "action_tried_at": "2026-12-10T09:00:05Z"
+        }
+      },
+      "resolutionInput": {"value":{"actor_label":"demo-analyst","decision":"resolved"}},
+      "resolvedTicket": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "resolved",
+          "received_at": "2026-12-10T09:00:00Z",
+          "created_at": "2026-12-10T09:00:00Z",
+          "resolved_at": "2026-12-10T09:01:00Z",
+          "reopened_at": [],
+          "latest_handoff": null,
+          "confirmed_duplicate_source_id": "historical-demo-01",
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium",
+          "symptoms": [],
+          "application": null,
+          "app_version": null,
+          "service": null,
+          "exact_error": null,
+          "actions_already_tried": []
+        }
+      },
+      "reopenInput": {"value":{"actor_label":"demo-analyst","reason":"The symptom returned."}},
+      "reopenedTicket": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "reopened",
+          "received_at": "2026-12-10T09:00:00Z",
+          "created_at": "2026-12-10T09:00:00Z",
+          "resolved_at": "2026-12-10T09:01:00Z",
+          "reopened_at": ["2026-12-10T09:02:00Z"],
+          "latest_handoff": null,
+          "confirmed_duplicate_source_id": "historical-demo-01",
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium",
+          "symptoms": [],
+          "application": null,
+          "app_version": null,
+          "service": null,
+          "exact_error": null,
+          "actions_already_tried": []
+        }
+      },
+      "reviews": {
+        "value": {
+          "items": [
+            {
+              "review_id": "review-demo-01",
+              "ticket_id": "ticket-demo-01",
+              "run_id": "run-demo-01",
+              "status": "pending",
+              "resolver_label": "demo-analyst",
+              "reviewer_label": null,
+              "relevant_action_ids": ["action-demo-01"],
+              "decision_note": null,
+              "created_at": "2026-12-10T09:01:00Z",
+              "decided_at": null,
+              "index_publication": "not_applicable",
+              "published_index_version": null
+            }
+          ],
+          "limit": 20,
+          "offset": 0,
+          "total": 1
+        }
+      },
+      "review": {
+        "value": {
+          "review_id": "review-demo-01",
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "pending",
+          "resolver_label": "demo-analyst",
+          "reviewer_label": null,
+          "relevant_action_ids": ["action-demo-01"],
+          "decision_note": null,
+          "created_at": "2026-12-10T09:01:00Z",
+          "decided_at": null,
+          "index_publication": "not_applicable",
+          "published_index_version": null
+        }
+      },
+      "reviewDecision": {
+        "value": {
+          "reviewer_label": "demo-reviewer",
+          "decision": "approved",
+          "note": "Steps and verification are supported by the source."
+        }
+      },
+      "reviewApproved": {
+        "value": {
+          "review_id": "review-demo-01",
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "approved",
+          "resolver_label": "demo-analyst",
+          "reviewer_label": "demo-reviewer",
+          "relevant_action_ids": ["action-demo-01"],
+          "decision_note": "Steps and verification are supported by the source.",
+          "created_at": "2026-12-10T09:01:00Z",
+          "decided_at": "2026-12-10T09:03:00Z",
+          "index_publication": "pending",
+          "published_index_version": null
+        }
+      },
+      "audit": {
+        "value": {
+          "ticket": {
+            "ticket_id": "ticket-demo-01",
+            "run_id": "run-demo-01",
+            "status": "resolved",
+            "received_at": "2026-12-10T09:00:00Z",
+            "created_at": "2026-12-10T09:00:00Z",
+            "resolved_at": "2026-12-10T09:01:00Z",
+            "reopened_at": [],
+            "latest_handoff": null,
+            "confirmed_duplicate_source_id": "historical-demo-01",
+            "title": "Printer unavailable after reconnect",
+            "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+            "environment": "Production",
+            "impact": "low",
+            "urgency": "medium",
+            "symptoms": [],
+            "application": null,
+            "app_version": null,
+            "service": null,
+            "exact_error": null,
+            "actions_already_tried": []
+          },
+          "run": {
+            "ticket_id": "ticket-demo-01",
+            "run_id": "run-demo-01",
+            "received_at": "2026-12-10T09:00:00Z",
+            "completed_at": "2026-12-10T09:00:02Z",
+            "classification": {
+              "category": "Configuration",
+              "subcategory": "Printer setup",
+              "model_score": 0.81,
+              "priority": "P4",
+              "priority_review_required": false,
+              "priority_reason": null
+            },
+            "index_version": "index-demo-01",
+            "candidates": [
+              {
+                "source_id": "historical-demo-01",
+                "source_type": "historical_ticket",
+                "title": "Office printer offline after reconnect",
+                "source_version": "1",
+                "vector_rank": 1,
+                "keyword_rank": 2,
+                "fused_rank": 1
+              }
+            ],
+            "status": "recommended",
+            "summary": "The workstation reports the approved printer queue as offline.",
+            "evidence_strength": "high",
+            "evidence_strength_reason": "A resolved case matches the symptom and environment.",
+            "suggestions": [
+              {
+                "suggestion_id": "suggestion-demo-01",
+                "title": "Re-add the approved printer queue",
+                "summary": "Refresh the printer entry on the affected workstation.",
+                "prerequisites": ["Confirm the approved queue name."],
+                "applicability_reason": "Another workstation can still reach the printer.",
+                "steps": [
+                  {
+                    "step_id": "step-demo-01",
+                    "instruction": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                    "citations": [
+                      {
+                        "source_id": "historical-demo-01",
+                        "excerpt": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                        "support_reason": "The source records this action for the same symptom."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "recommendation_at": "2026-12-10T09:00:05Z"
+          },
+          "configuration": {
+            "dataset_version": "dataset-demo-01",
+            "classifier_version": "classifier-demo-01",
+            "embedding_model_revision": "bge-demo-revision",
+            "index_version": "index-demo-01",
+            "generation_model": "openai/gpt-oss-120b",
+            "prompt_version": "prompt-demo-01",
+            "rrf_c": 60,
+            "vector_top_k": 10,
+            "keyword_top_k": 10
+          },
+          "retrieval_trace": [
+            {
+              "source_id": "historical-demo-01",
+              "source_version": "1",
+              "vector_rank": 1,
+              "keyword_rank": 2,
+              "fused_rank": 1,
+              "selected": true
+            }
+          ],
+          "feedback": [
+            {
+              "feedback_id": "feedback-demo-01",
+              "run_id": "run-demo-01",
+              "actor_label": "demo-analyst",
+              "target_type": "suggestion",
+              "target_id": "suggestion-demo-01",
+              "label": "useful",
+              "note": null,
+              "created_at": "2026-12-10T09:00:05Z"
+            }
+          ],
+          "actions": [
+            {
+              "action_id": "action-demo-01",
+              "ticket_id": "ticket-demo-01",
+              "actor_label": "demo-analyst",
+              "description": "Re-added the approved printer queue.",
+              "outcome": "Test page printed.",
+              "run_id": "run-demo-01",
+              "suggestion_id": "suggestion-demo-01",
+              "step_id": "step-demo-01",
+              "action_tried_at": "2026-12-10T09:00:05Z"
+            }
+          ],
+          "reviews": [
+            {
+              "review_id": "review-demo-01",
+              "ticket_id": "ticket-demo-01",
+              "run_id": "run-demo-01",
+              "status": "pending",
+              "resolver_label": "demo-analyst",
+              "reviewer_label": null,
+              "relevant_action_ids": ["action-demo-01"],
+              "decision_note": null,
+              "created_at": "2026-12-10T09:01:00Z",
+              "decided_at": null,
+              "index_publication": "not_applicable",
+              "published_index_version": null
+            }
+          ],
+          "events": [
+            {
+              "event_id": "event-demo-01",
+              "type": "resolved",
+              "recorded_at": "2026-12-10T09:01:00Z",
+              "actor_label": "demo-analyst",
+              "note": null,
+              "outcome_code": null
+            }
+          ]
+        }
+      },
+      "exportInput": {"value":{"operator_label":"demo-analyst"}},
+      "exported": {
+        "value": {
+          "export_id": "export-demo-01",
+          "exported_at": "2026-12-10T09:04:00Z",
+          "operator_label": "demo-analyst",
+          "audit": {
+            "ticket": {
+              "ticket_id": "ticket-demo-01",
+              "run_id": "run-demo-01",
+              "status": "resolved",
+              "received_at": "2026-12-10T09:00:00Z",
+              "created_at": "2026-12-10T09:00:00Z",
+              "resolved_at": "2026-12-10T09:01:00Z",
+              "reopened_at": [],
+              "latest_handoff": null,
+              "confirmed_duplicate_source_id": "historical-demo-01",
+              "title": "Printer unavailable after reconnect",
+              "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+              "environment": "Production",
+              "impact": "low",
+              "urgency": "medium",
+              "symptoms": [],
+              "application": null,
+              "app_version": null,
+              "service": null,
+              "exact_error": null,
+              "actions_already_tried": []
+            },
+            "run": {
+              "ticket_id": "ticket-demo-01",
+              "run_id": "run-demo-01",
+              "received_at": "2026-12-10T09:00:00Z",
+              "completed_at": "2026-12-10T09:00:02Z",
+              "classification": {
+                "category": "Configuration",
+                "subcategory": "Printer setup",
+                "model_score": 0.81,
+                "priority": "P4",
+                "priority_review_required": false,
+                "priority_reason": null
+              },
+              "index_version": "index-demo-01",
+              "candidates": [
+                {
+                  "source_id": "historical-demo-01",
+                  "source_type": "historical_ticket",
+                  "title": "Office printer offline after reconnect",
+                  "source_version": "1",
+                  "vector_rank": 1,
+                  "keyword_rank": 2,
+                  "fused_rank": 1
+                }
+              ],
+              "status": "recommended",
+              "summary": "The workstation reports the approved printer queue as offline.",
+              "evidence_strength": "high",
+              "evidence_strength_reason": "A resolved case matches the symptom and environment.",
+              "suggestions": [
+                {
+                  "suggestion_id": "suggestion-demo-01",
+                  "title": "Re-add the approved printer queue",
+                  "summary": "Refresh the printer entry on the affected workstation.",
+                  "prerequisites": ["Confirm the approved queue name."],
+                  "applicability_reason": "Another workstation can still reach the printer.",
+                  "steps": [
+                    {
+                      "step_id": "step-demo-01",
+                      "instruction": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                      "citations": [
+                        {
+                          "source_id": "historical-demo-01",
+                          "excerpt": "Remove the offline entry and re-add the approved printer queue. Print a test page.",
+                          "support_reason": "The source records this action for the same symptom."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "recommendation_at": "2026-12-10T09:00:05Z"
+            },
+            "configuration": {
+              "dataset_version": "dataset-demo-01",
+              "classifier_version": "classifier-demo-01",
+              "embedding_model_revision": "bge-demo-revision",
+              "index_version": "index-demo-01",
+              "generation_model": "openai/gpt-oss-120b",
+              "prompt_version": "prompt-demo-01",
+              "rrf_c": 60,
+              "vector_top_k": 10,
+              "keyword_top_k": 10
+            },
+            "retrieval_trace": [
+              {
+                "source_id": "historical-demo-01",
+                "source_version": "1",
+                "vector_rank": 1,
+                "keyword_rank": 2,
+                "fused_rank": 1,
+                "selected": true
+              }
+            ],
+            "feedback": [
+              {
+                "feedback_id": "feedback-demo-01",
+                "run_id": "run-demo-01",
+                "actor_label": "demo-analyst",
+                "target_type": "suggestion",
+                "target_id": "suggestion-demo-01",
+                "label": "useful",
+                "note": null,
+                "created_at": "2026-12-10T09:00:05Z"
+              }
+            ],
+            "actions": [
+              {
+                "action_id": "action-demo-01",
+                "ticket_id": "ticket-demo-01",
+                "actor_label": "demo-analyst",
+                "description": "Re-added the approved printer queue.",
+                "outcome": "Test page printed.",
+                "run_id": "run-demo-01",
+                "suggestion_id": "suggestion-demo-01",
+                "step_id": "step-demo-01",
+                "action_tried_at": "2026-12-10T09:00:05Z"
+              }
+            ],
+            "reviews": [
+              {
+                "review_id": "review-demo-01",
+                "ticket_id": "ticket-demo-01",
+                "run_id": "run-demo-01",
+                "status": "pending",
+                "resolver_label": "demo-analyst",
+                "reviewer_label": null,
+                "relevant_action_ids": ["action-demo-01"],
+                "decision_note": null,
+                "created_at": "2026-12-10T09:01:00Z",
+                "decided_at": null,
+                "index_publication": "not_applicable",
+                "published_index_version": null
+              }
+            ],
+            "events": [
+              {
+                "event_id": "event-demo-01",
+                "type": "resolved",
+                "recorded_at": "2026-12-10T09:01:00Z",
+                "actor_label": "demo-analyst",
+                "note": null,
+                "outcome_code": null
+              }
+            ]
+          }
+        }
+      },
+      "metrics": {
+        "value": {
+          "tickets_received": 1,
+          "tickets_with_confirmed_resolution": 1,
+          "tickets_without_confirmed_resolution": 0,
+          "mttr_seconds": 60,
+          "recommendations_displayed": 1,
+          "mean_recommendation_latency_seconds": 5,
+          "first_touch_resolved": 1,
+          "reopened_tickets": 0,
+          "escalations_by_reason": [
+            {"reason_code":"NO_EVIDENCE","count":0},
+            {"reason_code":"AMBIGUOUS","count":0},
+            {"reason_code":"CONFLICT","count":0},
+            {"reason_code":"VALIDATION_FAIL","count":0},
+            {"reason_code":"GENERATION_UNAVAILABLE","count":0},
+            {"reason_code":"ANALYST_NOT_RESOLVED","count":0}
+          ],
+          "suggestion_feedback_counts": {"useful":1,"incorrect":0,"unresolved":0}
+        }
+      },
+      "analystEscalatedTicket": {
+        "value": {
+          "ticket_id": "ticket-demo-01",
+          "run_id": "run-demo-01",
+          "status": "escalated",
+          "received_at": "2026-12-10T09:00:00Z",
+          "created_at": "2026-12-10T09:00:00Z",
+          "resolved_at": null,
+          "reopened_at": [],
+          "latest_handoff": {
+            "handoff_id": "handoff-demo-02",
+            "reason_code": "ANALYST_NOT_RESOLVED",
+            "summary": "The analyst reported that the printer issue remains unresolved.",
+            "missing_context": [],
+            "considered_source_ids": ["historical-demo-01"],
+            "attempted_actions": [
+              {
+                "action_id": "action-demo-01",
+                "ticket_id": "ticket-demo-01",
+                "actor_label": "demo-analyst",
+                "description": "Re-added the approved printer queue.",
+                "outcome": "Test page printed.",
+                "run_id": "run-demo-01",
+                "suggestion_id": "suggestion-demo-01",
+                "step_id": "step-demo-01",
+                "action_tried_at": "2026-12-10T09:00:05Z"
+              }
+            ],
+            "routing_suggestion": null,
+            "created_at": "2026-12-10T09:01:00Z"
+          },
+          "confirmed_duplicate_source_id": null,
+          "title": "Printer unavailable after reconnect",
+          "description": "A workstation shows the office printer as offline after reconnecting. The same printer works from another workstation.",
+          "environment": "Production",
+          "impact": "low",
+          "urgency": "medium",
+          "symptoms": [],
+          "application": null,
+          "app_version": null,
+          "service": null,
+          "exact_error": null,
+          "actions_already_tried": []
+        }
+      }
+    }
+  }
+}
