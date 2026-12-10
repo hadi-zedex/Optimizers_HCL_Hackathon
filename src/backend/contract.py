@@ -30,7 +30,7 @@ class APIError(Exception):
 
 
 def invalid(field, message):
-    return APIError(422, "VALIDATION_ERROR", "Check the highlighted inputs.", [
+    return APIError(422, "INVALID_REQUEST", "Check the highlighted inputs.", [
         {"field": field, "message": message},
     ])
 
@@ -61,7 +61,7 @@ def validate(schema, value, field="body"):
         else:
             issues.append({"field": path, "message": "Value has an invalid type, format, or length."})
     if issues:
-        raise APIError(422, "VALIDATION_ERROR", "Check the highlighted inputs.", issues)
+        raise APIError(422, "INVALID_REQUEST", "Check the highlighted inputs.", issues)
 
 
 def check_range(params):
