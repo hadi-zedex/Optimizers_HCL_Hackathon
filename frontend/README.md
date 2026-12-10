@@ -1,4 +1,4 @@
-﻿# Ticket Desk
+# Ticket Desk
 
 Thanha Fathima owns this React/Vite workspace. From this directory, run the following commands with Node.js 22.12 or later.
 
@@ -7,7 +7,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the URL printed by Vite. The default demo runs without a backend. Select **IT-1042 · Printer stuck offline**, click **Suggest a solution**, then **Copy to reply**. Edit the text and click **Submit**. The workspace displays the reviewed text beside its ticket ID. Demo submissions persist under `ticket-desk.demo.replies` in browser local storage. Drafts and conversations belong to each ticket for the current page session.
+Open the URL printed by Vite. The default demo runs without a backend. The queue contains the first 10 records from data/it_ticket_dataset_v1/demo_tickets.csv, preserving their IDs, titles, full descriptions, status and priority. Select a ticket, write a reply and click **Submit**. These unresolved dataset records have no reviewed demo procedures, so **Suggest a solution** shows **Needs review** until live analysis is connected. The workspace displays the reviewed text beside its ticket ID. Demo submissions persist under `ticket-desk.demo.replies` in browser local storage. Drafts and conversations belong to each ticket for the current page session.
 
 ## FastAPI connection
 
@@ -30,6 +30,6 @@ With Microsoft Edge installed, set `$env:PLAYWRIGHT_CHANNEL="msedge"` to use Edg
 
 ## Enter tickets manually
 
-Click **New ticket**, enter a title and full description, optionally choose impact and urgency, then click **Create ticket**. Repeat for each of the 20 queries. Each new ticket appears at the top of the queue and opens immediately. Demo tickets entered this way survive refresh in browser local storage. Custom demo queries show a handoff when requesting a solution because the demo only has reviewed answers for the original printer and Outlook examples.
+Click **New ticket**, enter a title and full description, optionally choose impact and urgency, then click **Create ticket**. Repeat for each additional query. Each new ticket appears at the top of the queue and opens immediately. Demo tickets entered this way survive refresh in browser local storage. Custom demo queries show a handoff when requesting a solution because these records have no reviewed demo procedures.
 
 In live mode, creation uses the contracted POST /api/v1/tickets route and its Idempotency-Key header. FastAPI queues the original analysis on creation. Click **Suggest a solution** to view its result.

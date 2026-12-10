@@ -1,50 +1,32 @@
-﻿import { test, expect } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const spec = JSON.parse(
   readFileSync(new URL("../../docs/openapi.json", import.meta.url)),
 );
 const fixture = (name) => spec.components.examples[name].value;
 
-test("drafts, delayed answers, follow-up and reviewed reply stay with their ticket", async ({
-  page,
-}) => {
+test("ten dataset tickets preserve drafts and delayed handoffs", async ({page}) => {
   await page.goto("http://127.0.0.1:5174");
-  const row = (title) => page.getByRole("button", { name: new RegExp(title) });
+  const row = id => page.getByRole("button", {name:new RegExp(id)});
   const reply = page.getByLabel("Your reply");
-  await expect(page.locator(".ticket-row")).toHaveCount(20);
-  await expect(
-    page.getByRole("button", { name: "Submit", exact: true }),
-  ).toBeDisabled();
-  await reply.fill("Hello Finance,");
-  await row("Suggest a solution").click();
-  await row("Outlook").click();
+  await expect(page.locator(".ticket-row")).toHaveCount(10);
+  await expect(page.getByRole("heading", {name:"I can authenticate, then the finance window throws me straight back to the login form",exact:true})).toBeVisible();
+  await expect(page.locator(".description p")).toContainText("FIN-SESSION-12");
+  await reply.fill("Please provide the latest error details.");
+  await page.getByRole("button",{name:"Suggest a solution"}).click();
+  await row("TCK-002602").click();
   await expect(reply).toHaveValue("");
-  await row("Printer stuck offline").click();
-  await expect(page.getByText("Source · Demo printer guide")).toBeVisible();
-  await row("Copy to reply").click();
-  await expect(reply).toHaveValue(/^Hello Finance,\n\nOpen/);
-  await page.getByLabel("Ask a follow-up").fill("How can I verify this?");
-  await page.getByLabel("Send follow-up").click();
-  await expect(page.getByText(/The verification step/)).toBeVisible();
-  await reply.fill("Please print a test page.");
-  await row("^Submit$").click();
-  await expect(page.getByText("Reply submitted.")).toBeVisible();
-  await expect(reply).toHaveValue("");
-  await page.reload();
-  expect(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem("ticket-desk.demo.replies"))[0],
-    ),
-  ).toMatchObject({ ticket_id: "IT-1042", text: "Please print a test page." });
-  await page.setViewportSize({ width: 375, height: 720 });
-  await row("Monitor flickers").click();
-  await row("Suggest a solution").click();
+  await row("TCK-002601").click();
   await expect(page.getByText("Needs review")).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(375);
+  await expect(reply).toHaveValue("Please provide the latest error details.");
+  await page.getByRole("button",{name:"Submit",exact:true}).click();
+  await expect(page.getByText("Reply submitted.")).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("ticket-desk.demo.replies"))[0])).toMatchObject({ticket_id:"TCK-002601"});
+  await page.setViewportSize({width:375,height:720});
+  await row("TCK-002610").click();
+  await expect(page.locator(".description p")).toContainText("finance screen");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
-
 test("contract polling, versioned citation and retry of an uncertain reply save", async ({
   page,
 }) => {
@@ -113,7 +95,7 @@ test("manually entered ticket survives refresh and keeps its description", async
   await page.getByLabel("Description", {exact:true}).fill("VPN stops with error 812 after signing in.");
   await page.getByRole("button", {name:"Create ticket",exact:true}).click();
   await expect(page.getByRole("heading",{name:"VPN access fails",exact:true})).toBeVisible();
-  await expect(page.locator(".ticket-row")).toHaveCount(21);
+  await expect(page.locator(".ticket-row")).toHaveCount(11);
   await page.reload();
   await expect(page.getByRole("heading",{name:"VPN access fails",exact:true})).toBeVisible();
   await expect(page.locator(".description p")).toContainText("error 812");
