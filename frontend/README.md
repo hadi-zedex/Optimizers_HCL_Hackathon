@@ -27,3 +27,9 @@ npm.cmd run preview
 ```
 
 With Microsoft Edge installed, set `$env:PLAYWRIGHT_CHANNEL="msedge"` to use Edge for testing. Browser tests exercise the demo and a simulated server using the OpenAPI examples. Serve the generated `dist/` directory on a static host.
+
+## Enter tickets manually
+
+Click **New ticket**, enter a title and full description, optionally choose impact and urgency, then click **Create ticket**. Repeat for each of the 20 queries. Each new ticket appears at the top of the queue and opens immediately. Demo tickets entered this way survive refresh in browser local storage. Custom demo queries show a handoff when requesting a solution because the demo only has reviewed answers for the original printer and Outlook examples.
+
+In live mode, creation uses the contracted POST /api/v1/tickets route and its Idempotency-Key header. FastAPI queues the original analysis on creation. Click **Suggest a solution** to view its result.

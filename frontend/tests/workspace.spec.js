@@ -106,3 +106,15 @@ test("contract polling, versioned citation and retry of an uncertain reply save"
     client_request_id: writes[0].key,
   });
 });
+test("manually entered ticket survives refresh and keeps its description", async ({page}) => {
+  await page.goto("http://127.0.0.1:5174");
+  await page.getByRole("button", {name:"New ticket",exact:true}).click();
+  await page.getByLabel("Title", {exact:true}).fill("VPN access fails");
+  await page.getByLabel("Description", {exact:true}).fill("VPN stops with error 812 after signing in.");
+  await page.getByRole("button", {name:"Create ticket",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"VPN access fails",exact:true})).toBeVisible();
+  await expect(page.locator(".ticket-row")).toHaveCount(21);
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"VPN access fails",exact:true})).toBeVisible();
+  await expect(page.locator(".description p")).toContainText("error 812");
+});

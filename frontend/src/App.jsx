@@ -136,7 +136,49 @@ function Message({ message, copy }) {
 }
 
 const blank = { draft: "", question: "", messages: [], feedback: "" };
+function NewTicket({ onCreated, onClose }) {
+  const [form, setForm] = useState(() => JSON.parse(sessionStorage.getItem("ticket-desk.intake") || "null") || {title:"", description:"", impact:"", urgency:""});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  function edit(name, value) {
+    const next = {...form, [name]:value};
+    setForm(next);
+    sessionStorage.setItem("ticket-desk.intake", JSON.stringify(next));
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || !form.title.trim() || !form.description.trim()) return;
+    setBusy(true); setError("");
+    try {
+      const payload = {title:form.title.trim(), description:form.description.trim(), impact:form.impact || null, urgency:form.urgency || null};
+      const saved = JSON.parse(sessionStorage.getItem("ticket-desk.pending-intake") || "null");
+      const key = saved?.body === JSON.stringify(payload) ? saved.key : crypto.randomUUID();
+      sessionStorage.setItem("ticket-desk.pending-intake", JSON.stringify({body:JSON.stringify(payload),key}));
+      const ticket = await api.createTicket(payload, key);
+      sessionStorage.removeItem("ticket-desk.pending-intake");
+      sessionStorage.removeItem("ticket-desk.intake");
+      onCreated(ticket);
+    } catch (e) { setError(e.message); setBusy(false); }
+  }
+  return <div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="intake-title" className="intake">
+    <h2 id="intake-title">New ticket</h2>
+    <form onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <label htmlFor="ticket-title">Title</label>
+        <input autoFocus id="ticket-title" maxLength={200} required value={form.title} onChange={e=>edit("title",e.target.value)}/>
+        <label htmlFor="ticket-description">Description</label>
+        <textarea id="ticket-description" maxLength={12000} required value={form.description} onChange={e=>edit("description",e.target.value)}/>
+        {["impact","urgency"].map(name=><React.Fragment key={name}><label htmlFor={name}>{name === "impact" ? "Impact" : "Urgency"}</label>
+          <select id={name} value={form[name]} onChange={e=>edit(name,e.target.value)}><option value="">Unknown</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></React.Fragment>)}
+      </fieldset>
+      <p role="status">{error}</p>
+      <div className="intake-actions"><button type="button" className="copy" disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="primary" disabled={busy || !form.title.trim() || !form.description.trim()}>{busy ? "Creating…" : "Create ticket"}</button></div>
+    </form>
+  </section></div>;
+}
 export default function App() {
+  const [creating, setCreating] = useState(false);
   const [queue, setQueue] = useState([]);
   const [queueError, setQueueError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -276,11 +318,18 @@ export default function App() {
           Ticket Desk
         </div>
         <div className="header-right">
+          <button className="primary" onClick={()=>setCreating(true)}>New ticket</button>
           <span>{api.demo ? "Demo workspace" : "Live workspace"}</span>
           <div className="avatar">AP</div>
         </div>
       </header>
       <main className="desk">
+        {creating && <NewTicket onClose={()=>setCreating(false)} onCreated={ticket=>{
+          setQueue(rows=>[ticket,...rows.filter(row=>row.id !== ticket.id)]);
+          change(ticket.id,{ticket});
+          select(ticket.id);
+          setCreating(false);
+        }}/>}
         <nav className="panel queue" aria-label="Ticket queue">
           <div>
             <h2>

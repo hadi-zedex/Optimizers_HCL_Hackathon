@@ -7,6 +7,21 @@ export const extensions =
 export const canReply = demo || extensions;
 const pathFor = (id) => "/tickets/" + encodeURIComponent(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const enteredTicketsKey = "ticket-desk.demo.tickets";
+const enteredTickets = () => JSON.parse(localStorage.getItem(enteredTicketsKey) || "[]");
+
+export async function createTicket(payload, key) {
+  if (demo) {
+    const saved = enteredTickets();
+    const existing = saved.find(ticket => ticket.requestKey === key);
+    if (existing) return existing;
+    const ticket = { ...payload, id: "IT-" + crypto.randomUUID().slice(0, 8), status: "Open", priority: "Awaiting analysis", category: "Unclassified", requestKey: key };
+    localStorage.setItem(enteredTicketsKey, JSON.stringify([...saved, ticket]));
+    return ticket;
+  }
+  const accepted = await post("/tickets", payload, key);
+  return getTicket(accepted.ticket_id);
+}
 
 async function request(path, options = {}) {
   const response = await fetch(base + path, {
@@ -34,14 +49,14 @@ function post(path, payload, key) {
 }
 
 export async function listTickets() {
-  if (demo) return tickets;
+  if (demo) return [...enteredTickets(), ...tickets];
   if (extensions) return (await request("/tickets?limit=20")).items;
   const id = new URLSearchParams(location.search).get("ticket");
   return id ? [{ id, title: id }] : [];
 }
 
 export async function getTicket(id) {
-  if (demo) return tickets.find((ticket) => ticket.id === id);
+  if (demo) return [...enteredTickets(), ...tickets].find((ticket) => ticket.id === id);
   const value = await request(pathFor(id));
   if (value.ticket_id !== id) throw new Error("The ticket ID did not match.");
   return { ...value, id };

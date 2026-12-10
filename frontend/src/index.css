@@ -454,3 +454,10 @@ textarea {
     padding-inline: 18px;
   }
 }
+.modal-backdrop { position:fixed; inset:0; z-index:10; background:#11133166; display:grid; place-items:center; padding:16px; }
+.intake { background:white; border-radius:14px; padding:24px; width:min(540px,100%); max-height:95dvh; overflow:auto; box-shadow:0 12px 48px #11133133; }
+.intake fieldset { border:0; margin:0; padding:0; }
+.intake label { display:block; margin:16px 0 6px; font-weight:600; }
+.intake input, .intake select { width:100%; padding:10px; border:1px solid #9399af; border-radius:8px; font:inherit; }
+.intake textarea { height:150px; }
+.intake-actions { display:flex; justify-content:flex-end; gap:12px; margin-top:20px; }
