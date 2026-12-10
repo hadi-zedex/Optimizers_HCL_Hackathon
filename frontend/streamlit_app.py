@@ -138,8 +138,12 @@ def new_ticket_form() -> None:
         st.subheader("New ticket")
         st.caption("Submit a ticket to start one analysis run.")
         with st.form("new_ticket", clear_on_submit=False):
-            title = st.text_input("Title")
-            description = st.text_area("Description")
+            title = st.text_input("Title", max_chars=200)
+            description = st.text_area("Description", max_chars=12000)
+            application = st.text_input("Application", max_chars=100)
+            version = st.text_input("Application version", max_chars=50)
+            environment = st.text_input("Environment", max_chars=100)
+            exact_error = st.text_input("Error code or message", max_chars=1000)
             impact = st.selectbox("Impact", ["Unknown", "low", "medium", "high"])
             urgency = st.selectbox("Urgency", ["Unknown", "low", "medium", "high"])
             submitted = st.form_submit_button("Submit ticket", type="primary")
@@ -149,6 +153,14 @@ def new_ticket_form() -> None:
             st.error("Enter a title and description.")
             return
         payload = {"title": title.strip(), "description": description.strip()}
+        for field, value in (
+            ("application", application),
+            ("app_version", version),
+            ("environment", environment),
+            ("exact_error", exact_error),
+        ):
+            if value.strip():
+                payload[field] = value.strip()
         if impact != "Unknown":
             payload["impact"] = impact
         if urgency != "Unknown":
@@ -202,6 +214,9 @@ def reply_panel(ticket: dict) -> None:
     st.divider()
     st.subheader("Description")
     st.write(ticket.get("description", ""))
+    context = [ticket.get(field) for field in ("application", "app_version", "environment", "exact_error")]
+    if any(context):
+        st.caption(", ".join(value for value in context if value))
     if ticket.get("latest_handoff"):
         st.warning(ticket["latest_handoff"]["summary"])
 
@@ -347,6 +362,8 @@ def assistant_panel(ticket: dict) -> bool:
         with st.container(border=True):
             st.markdown(f"**{suggestion['title']}**")
             st.write(suggestion["summary"])
+            for prerequisite in suggestion.get("prerequisites", []):
+                st.write(f"Prerequisite: {prerequisite}")
             for step in suggestion["steps"]:
                 st.write(step["instruction"])
                 for citation in step["citations"]:

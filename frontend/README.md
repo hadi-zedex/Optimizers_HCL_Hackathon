@@ -15,11 +15,31 @@ With `TICKET_API_BASE_URL` unset, the queue has 20 sample tickets. Select `IT-10
 
 For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface submits tickets with an idempotency key, reads ticket details, polls the original run, acknowledges a displayed recommendation, reads versioned sources, records actions, and confirms outcomes. The v1 contract has no queue-listing, follow-up chat, or final-reply route. The live queue therefore contains tickets created in the current session; the selected ticket ID is kept in the URL for refresh recovery. Unsupported controls are disabled in live mode. The API must be reachable from the Streamlit host.
 
-Streamlit checks:
+Repository checks:
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m pip install pytest
+python -m pytest -q
 ```
+
+## Panel rehearsal
+
+Start FastAPI using the [backend setup](../docs/backend.md), then set
+`TICKET_API_BASE_URL=http://127.0.0.1:8000/api/v1` in the Streamlit terminal.
+The Streamlit page should say it is connected to that API.
+
+| Ticket | Expected result |
+| --- | --- |
+| Finance App sign-in loop. Enter Finance App, version 5.2, Production, and FIN-SESSION-12. Set high impact and medium urgency. | P2 classification and a cited sign-in procedure. Open the source, record a simulated attempted action, and confirm resolution. |
+| Same Finance App ticket with version 0.1. | No applicable evidence. Review the handoff. |
+| Broken monitor stand. The monitor tilts left after a bracket snapped. | `NO_EVIDENCE` and a handoff for an analyst to follow up. |
+
+Local integration passed all 16 repository tests. Streamlit's UI test harness submitted all three scenarios to the running FastAPI backend, verified the live Groq recommendation and its source excerpt, and confirmed that the attempted action and resolution appeared in the audit record. The rehearsal used SQLite and TF-IDF plus BM25.
+
+For a no-key rehearsal the backend uses `GENERATION_MODE=verbatim` and shows
+the exact source action. For the shared demo set the Groq key and generation
+mode in the backend's environment, use PostgreSQL, and point the hosted
+Streamlit app at the public FastAPI URL ending in `/api/v1`.
 
 ## React/Vite: Thanha's Ticket Desk demo
 

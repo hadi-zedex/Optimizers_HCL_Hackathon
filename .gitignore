@@ -17,6 +17,7 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+ticket-demo.sqlite3*
 
 # Node / Web
 node_modules/
