@@ -1,8 +1,8 @@
-﻿# Ticket Desk frontends
+# Ticket Desk frontends
 
 The repository currently contains two frontend implementations for the same v1 API contract. **Vishnu C S** owns the Streamlit analyst interface in `streamlit_app.py` and `ticket_api.py`. **Thanha Fathima** owns the React/Vite workspace in `src/`. The team plan selects Streamlit for the hosted demo; the React workspace is a separate prototype. Run one frontend at a time.
 
-## Streamlit: Vishnu's contract-fixture demo
+## Streamlit: panel workspace
 
 From the repository root:
 
@@ -11,15 +11,44 @@ python -m pip install -r requirements.txt
 python -m streamlit run frontend/streamlit_app.py
 ```
 
-With `TICKET_API_BASE_URL` unset, the queue reads all 10 records from `data/it_ticket_dataset_v1/demo_tickets.csv`, preserving their IDs, titles, descriptions, statuses, and priorities. Select `TCK-002601` and click **Suggest a solution** to see an evidence-gap handoff. You can still write a manual demo reply. Demo replies and drafts last for the Streamlit session. The Streamlit new-ticket form has been removed.
+With `TICKET_API_BASE_URL` unset, Vishnu's standalone workspace uses the 10 synthetic CSV tickets.
+Select `TCK-002601` and click **Suggest a solution** to try a fixture handoff. You can write and
+submit a demo reply for that session. For live recommendations, queue analysis, analyst outcomes,
+and metrics, connect FastAPI.
 
-For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface opens an existing ticket with `?ticket_id=<ticket ID>`, reads its details, polls the original run, acknowledges a displayed recommendation, and reads versioned sources. The Streamlit action and ticket-outcome controls have been removed. The v1 contract has no queue-listing, follow-up chat, or final-reply route. Unsupported controls are disabled in live mode. The API must be reachable from the Streamlit host.
+For FastAPI, set `$env:TICKET_API_BASE_URL = "http://localhost:8000/api/v1"` before starting Streamlit. The live interface submits tickets with an idempotency key, reads ticket details, polls the original run, acknowledges a displayed recommendation, reads versioned sources, records actions, and confirms outcomes. The shared live queue shows synthetic incoming tickets and stored tickets across sessions. Pick an incoming ticket to preview it, then choose **Analyze ticket**. Reopen an analyzed ticket from the queue to read its original run. The selected ticket ID is kept in the URL for refresh recovery. The API must be reachable from the Streamlit host.
 
-Streamlit checks:
+Repository checks:
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m pip install pytest
+python -m pytest -q
 ```
+
+In live mode, use **Related cases and feedback** to rate evidence and confirm a duplicate,
+**Audit and export** to save the run record, and **Source search** for metadata filters.
+The **Metrics & evaluation** view shows confirmed MTTR and the held-out results.
+
+## Panel rehearsal
+
+Start FastAPI using the [backend setup](../docs/backend.md), then set
+`TICKET_API_BASE_URL=http://127.0.0.1:8000/api/v1` in the Streamlit terminal.
+The Streamlit page should say it is connected to that API. Pick a row from the inbox and click **Analyze ticket**. The inbox is preloaded from the ten supplied CSV tickets. Select an existing ticket to begin.
+
+| Ticket | Expected result |
+| --- | --- |
+| `TCK-002601`, Finance App sign-in loop | Select the existing ticket. Show its classification, cited procedure, and confirmed analyst outcome. |
+| `TCK-002603`, Mail Client closes on launch | Show the action supported by the matching diagnostic and version. |
+| `TCK-002607`, VPN reconnect loop | Show the evidence-gap handoff without a proposed fix. |
+
+The Streamlit integration check verified that selecting an incoming ticket creates no run until **Analyze ticket**. It also verified the metrics view after resolution. Streamlit's UI test harness submitted all three scenarios to the running FastAPI backend, verified the live Groq recommendation and its source excerpt, and confirmed that the attempted action and resolution appeared in the audit record. The rehearsal used SQLite and TF-IDF plus BM25.
+
+For a no-key rehearsal the backend uses `GENERATION_MODE=verbatim` and shows
+the exact source action. For the shared demo set the Groq key and generation
+mode in the backend's environment, use PostgreSQL, and point the hosted
+Streamlit app at the public FastAPI URL ending in `/api/v1`.
+
+See the [demo readiness review](../docs/demo-readiness.md) and the [held-out results and manual MTTR protocol](../docs/evaluation.md).
 
 ## React/Vite: Thanha's Ticket Desk demo
 

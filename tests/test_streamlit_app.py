@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -43,6 +44,30 @@ class TicketDeskUiTests(unittest.TestCase):
         self.assertTrue(any("Demo reply submitted for TCK-002601" in item.value for item in app.success))
         self.assertEqual(app.text_area(key="draft_TCK-002601").value, "")
         self.assertEqual(app.session_state["receipts"]["TCK-002601"], "Reviewed response")
+
+
+    def test_source_search_preserves_form_and_results_separately(self):
+        source = {
+            "source_id": "KB-DEMO",
+            "title": "Sign-in guide",
+            "source_type": "knowledge_article",
+            "status": "approved",
+            "source_version": "1",
+            "procedure": "Check the recorded version.",
+        }
+        page = {"items": [source], "total": 1, "index_version": "test-index"}
+        with (patch("ticket_api.DEMO_MODE", False),
+              patch("ticket_api.get_queue", return_value={"items": [], "total": 0, "limit": 20}),
+              patch("analyst_tools.search_sources", return_value=page) as search,
+              patch("analyst_tools.get_source", return_value=source)):
+            app = self.app.run()
+            app.radio[0].set_value("Source search").run()
+            self.assertEqual(len(app.exception), 0)
+            next(entry for entry in app.text_input if entry.label == "Application").set_value("Finance App")
+            next(button for button in app.button if button.label == "Search sources").click().run()
+            self.assertEqual(len(app.exception), 0)
+            search.assert_called_once_with({"application": "Finance App"})
+            self.assertEqual(app.session_state["source_search_result"]["total"], 1)
 
 
 if __name__ == "__main__":

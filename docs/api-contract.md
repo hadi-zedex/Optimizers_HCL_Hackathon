@@ -8,6 +8,8 @@ Application routes use `/api/v1`. The table lists paths relative to that prefix.
 
 | Method and path | Success | Behavior and fixtures |
 | --- | --- | --- |
+| `GET /queue` | `200` | List incoming demo tickets and existing analyst tickets. Supports search, status, and pagination. |
+| `POST /queue/{queue_id}/analysis` | `202` | Accept an incoming demo ticket and return its one analysis run. Repeated requests return the same ticket and run. |
 | `POST /tickets` | `202` | Validate and mask intake, create a ticket and queue one analysis run. Return `ticket_id`, `run_id`, and `run_url`, with the run URL also in `Location`. Use `submitTicket` and `accepted`. |
 | `GET /tickets/{ticket_id}` | `200` | Return the current ticket lifecycle state, the original run ID, timestamps, confirmed duplicate, and latest handoff. Use `ticket`, `resolvedTicket`, or `reopenedTicket`. |
 | `GET /runs/{run_id}` | `200` | Poll analysis and read the result. Use `pending`, `recommendation`, `escalation`, `generationUnavailable`, and `failedRun`. |
@@ -27,6 +29,15 @@ Application routes use `/api/v1`. The table lists paths relative to that prefix.
 | `GET /metrics` | `200` | Read demo workflow counts and durations. Use `metrics`. |
 
 `GET /healthz` checks process liveness. `GET /readyz` returns the active index version when the backend can reach PostgreSQL and retrieval is ready. It returns `503` while a required dependency is unavailable or Chroma is being restored. Groq availability is handled per analysis run. The corresponding examples are `health`, `readiness`, and `serviceNotReady`.
+
+## Shared ticket queue
+
+`GET /queue` returns existing tickets and synthetic inbox entries. An incoming entry has status
+`awaiting_analysis` and no `ticket_id`. Reading or previewing it does not queue analysis. Start
+analysis explicitly with `POST /queue/{queue_id}/analysis` and an idempotency key. The backend creates
+the ticket, reserves its queue mapping, and enqueues the run in one transaction. Repeat requests
+reuse the existing IDs even when the key changes. Existing tickets are opened through their
+`ticket_id`. Synthetic inbox tickets get a creation timestamp when accepted for processing.
 
 ## Intake, polling, and rendering
 
